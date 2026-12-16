@@ -373,9 +373,19 @@ function refsToHtml(refs){
   if(!refs.length) return '<div class="small">（这个词头暂时没有参考词）</div>';
   var html = '<div class="small">给你几个参考：</div>';
   for(var i = 0; i < refs.length; i++){
-    html += '<div class="small">' + refs[i].w + '（' + refs[i].cn + '）</div>';
+    html += '<div class="small">' + refs[i].w + '（' + refs[i].cn + '）' +
+      (refs[i].adv ? '<i class="lvTag">进阶</i>' : '') + '</div>';
   }
   return html;
+}
+// 答错时的参考词也走在线取词，和「想不出来」共用一份缓存
+async function refBlock(letter){
+  var list = hintCache[letter];
+  if(!list){
+    try{ list = await buildHint(letter); }catch(e){ list = refHint(letter); }
+    hintCache[letter] = list;
+  }
+  return refsToHtml(list.filter(function(x){ return !usedWords.has(x.w.toLowerCase()); }));
 }
 
 // ---- 在线取词：Datamuse 拿词，有道/翻译拿中文 ----
@@ -600,9 +610,8 @@ async function check(){
 
   try{
     if(word.charAt(0) !== letter){
-      var refs0 = refWords(letter, 3);
       res.className = 'wrong';
-      res.innerHTML = '❌ 首字母不对哦，这题是 <b>' + letter + '</b> 开头' + refsToHtml(refs0);
+      res.innerHTML = '❌ 首字母不对哦，这题是 <b>' + letter + '</b> 开头' + await refBlock(letter);
       return;
     }
 
@@ -634,7 +643,6 @@ async function check(){
       totalDom.textContent = getTotalEstimate();
       holdAll(res, levelDom, totalDom);
     }else{
-      var refs = refWords(letter, 3);
       if(real){
         const lv = getWordLevel(word);
         if(lv.tag === "基础词汇") countBasic++;
@@ -652,7 +660,7 @@ async function check(){
         holdAll(res, levelDom, totalDom);
       }else{
         res.className = 'wrong';
-        res.innerHTML = '⚠️ ' + word + ' 不是有效的英文单词' + refsToHtml(refs);
+        res.innerHTML = '⚠️ ' + word + ' 不是有效的英文单词' + await refBlock(letter);
         holdAll(res, levelDom, totalDom);
       }
     }
