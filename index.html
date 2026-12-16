@@ -43,11 +43,10 @@ button{
   transition:background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .08s ease;
   user-select:none;
 }
-button.primary{color:var(--qq-blue-deep);border-color:rgba(18,183,245,.55);}
+/* 三个按钮完全一致，不做主次区分；只有按下时才变深色 */
 /* 悬停效果只在有真实鼠标的设备上生效，触屏点完不会卡住高亮 */
 @media (hover:hover) and (pointer:fine){
   button:hover{background:var(--bg-soft);border-color:#d2d7de;}
-  button.primary:hover{background:rgba(18,183,245,.08);border-color:var(--qq-blue);}
 }
 /* 按下去才变深色：鼠标 / 触屏都由 JS 加 .pressed，保证手指按住时看得见 */
 button:active,button.pressed{
@@ -92,7 +91,7 @@ button:disabled,button:disabled.pressed{opacity:.55;cursor:not-allowed;backgroun
 <div id="letter">n</div>
 <input id="answer" placeholder="输入你的单词" autocomplete="off" autocapitalize="off" spellcheck="false">
 <div class="btns">
-<button id="btnCheck" class="primary" onclick="tap(this, check)">提交</button>
+<button id="btnCheck" onclick="tap(this, check)">提交</button>
 <button id="btnNext" onclick="tap(this, newLetter)">下一个字母</button>
 <button onclick="tap(this, resetStat)">重置统计</button>
 </div>
