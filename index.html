@@ -67,6 +67,8 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 .defRow{display:flex;align-items:flex-start;gap:10px;text-align:left;margin:8px auto 0;max-width:460px;font-size:17px;line-height:1.7;}
 .defRow .pos{flex:0 0 42px;color:#0b8fbf;font-weight:700;font-size:14px;letter-spacing:.3px;padding-top:2px;text-transform:lowercase;}
 .defRow .mean{flex:1;color:#2b3038;}
+.defRow .mItem{white-space:nowrap;}
+.defRow .num{font-weight:700;color:#0b8fbf;margin-right:1px;}
 .hintTip{font-size:16px;color:#5a616b;margin-bottom:8px;}
 .hintItem{display:flex;justify-content:space-between;align-items:baseline;gap:14px;max-width:360px;margin:7px auto 0;padding:9px 16px;border:1px solid var(--line);border-radius:10px;background:#fafbfc;font-size:17px;text-align:left;}
 .hintItem b{color:#1a1a1a;font-weight:700;}
@@ -273,8 +275,13 @@ async function fetchTrans(word){
 
 // 同一词性下只留意思真的不同的义项
 function pickMeans(list){
-  var cand = list.filter(function(x){ return x.length <= 10; });
-  if(!cand.length) cand = [list[0].slice(0, 10)];
+  // 去掉源数据被截断留下的尾巴，比如 "接近（…" "属于…"
+  var clean = list.map(function(s){
+    return String(s).replace(/[（(【\[《<]+[^）)】\]》>]*$/, '').replace(/[…\.·、，,；;]+$/, '').trim();
+  }).filter(Boolean);
+  if(!clean.length) clean = list;
+  var cand = clean.filter(function(x){ return x.length <= 10; });
+  if(!cand.length) cand = [clean[0].slice(0, 10)];
   if(cand.length <= 4) return cand.slice(0, 3);
   var picked = [];
   cand.forEach(function(c){
@@ -317,12 +324,28 @@ function parseDef(text){
   return out.slice(0, 2);
 }
 
+var CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩';
+// 义项前加圈号：①距离不远 ②在附近 ③不久
+function meanHtml(means){
+  return means.map(function(m, i){
+    return '<span class="mItem">' + (i < 10 ? '<b class="num">' + CIRCLED.charAt(i) + '</b>' : '') + m + '</span>';
+  }).join(' ');
+}
 function defsToHtml(parsed){
-  if(!parsed.length) return '<div class="defRow"><span class="mean">暂无中文释义</span></div>';
-  return parsed.map(function(g){
+  var POS_OK = {n:1, v:1, vt:1, vi:1, adj:1, adv:1, prep:1, pron:1, conj:1, num:1, art:1, int:1};
+  // 只保留含中文的义项，过滤掉纯符号、纯省略号这类残缺数据；词性不是常见八类的（如 comb.）也丢掉
+  var rows = (parsed || []).map(function(g){
+    return {pos: g.pos, means: (g.means || []).filter(function(m){ return /[\u4e00-\u9fa5]/.test(m); })};
+  }).filter(function(g){
+    if(!g.means.length) return false;
+    var k = String(g.pos || '').replace('.', '').toLowerCase();
+    return !k || !!POS_OK[k];
+  });
+  if(!rows.length) return '<div class="defRow"><span class="mean">暂无中文释义</span></div>';
+  return rows.map(function(g){
     return '<div class="defRow">' +
       (g.pos ? '<span class="pos">' + g.pos + '</span>' : '') +
-      '<span class="mean">' + g.means.join(' · ') + '</span>' +
+      '<span class="mean">' + meanHtml(g.means) + '</span>' +
     '</div>';
   }).join('');
 }
@@ -620,8 +643,9 @@ async function check(){
         res.className = 'right';
         var zh = curatedCn(word);
         if(!zh) zh = await fetchTrans(word);
+        var zhList = zh ? zh.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
         res.innerHTML = '✅ 正确！<b>' + word + '</b>' +
-          (zh ? '<div class="defRow"><span class="mean">' + zh + '</span></div>'
+          (zhList.length ? '<div class="defRow"><span class="mean">' + meanHtml(zhList) + '</span></div>'
               : '<div class="small">（有效单词，暂无中文释义）</div>');
         levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
         totalDom.textContent = getTotalEstimate();
