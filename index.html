@@ -490,7 +490,8 @@ async function zhFor(w){
     var entries = await fetchEntries(w);
     for(var i = 0; i < entries.length; i++){
       var e = entries[i];
-      if(e && e.entry && e.entry.toLowerCase() === w && !badExplain(e.explain)){
+      if(e && e.entry && e.entry.toLowerCase() === w && !badExplain(e.explain)
+         && /^\s*(n|v|vt|vi|adj|adv|prep|pron|conj|num|art|int)\./i.test(String(e.explain || ''))){
         var p = parseDef(e.explain);
         if(p.length && p[0].pos && p[0].means.length) return p[0].means.slice(0, 2).join('·');
       }
@@ -572,7 +573,7 @@ async function typoSuggest(word){
   var cands = Object.keys(bag).map(function(w){
     return {w: w, f: bag[w], d: lev(word, w), h: sameHead(word, w)};
   }).filter(function(x){ return x.d <= 2; })
-    .sort(function(a, b){ return a.d - b.d || b.h - a.h || b.f - a.f; });
+    .sort(function(a, b){ return a.d - b.d || b.f - a.f || b.h - a.h; });
   var out = [];
   for(var i = 0; i < cands.length && out.length < 3; i++){
     var cn = await zhFor(cands[i].w);
@@ -746,10 +747,14 @@ async function check(){
     let hitEntry = null;
     for(var i = 0; i < entries.length; i++){
       var e = entries[i];
-      if(e && e.entry && e.entry.toLowerCase() === word){
-        hitEntry = e;
-        break;
-      }
+      if(!e || !e.entry) continue;
+      var ent = String(e.entry);
+      if(ent.toLowerCase() !== word) continue;
+      // 有道会把缩写也当词条（如 HELLP 综合征），首字母之后还有大写的一律不算普通单词
+      if(/[A-Z]/.test(ent.slice(1))) continue;
+      if(/^\s*(abbr|缩写)\./i.test(String(e.explain || ''))) continue;
+      hitEntry = e;
+      break;
     }
 
     var real = false;
