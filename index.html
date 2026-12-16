@@ -125,6 +125,12 @@ var usedWords = new Set();
 function tap(btn, fn){
   if(typeof fn === 'function') fn();
 }
+// 单选：任何时刻只允许一个按钮保持深色，后按的覆盖前一个；传 null 表示全部清空
+function onlySelected(id){
+  document.querySelectorAll('button').forEach(function(b){ b.classList.remove('selected'); });
+  var b = id ? document.getElementById(id) : null;
+  if(b) b.classList.add('selected');
+}
 document.querySelectorAll('button').forEach(function(b){
   function press(){ b.classList.add('pressed'); }
   function release(){ setTimeout(function(){ b.classList.remove('pressed'); }, 80); }
@@ -162,6 +168,8 @@ function resetStat(){
     countMid = 0;
     countHard = 0;
     usedWords.clear();
+    hintCache = {};
+    onlySelected(null);
     document.getElementById('totalEval').textContent = "";
 }
 
@@ -461,7 +469,7 @@ async function hint(){
   clearTip(res);
   res.className = 'loading';
   res.innerHTML = '🔍 正在找 ' + letter + ' 开头的单词…';
-  if(btn) btn.classList.add('selected');
+  onlySelected('btnHint');
 
   var base = hintCache[letter];
   if(!base){
@@ -521,7 +529,7 @@ function holdAll(res, levelDom, totalDom){
 }
 
 function newLetter(){
-  document.querySelectorAll('button').forEach(function(b){ b.classList.remove('selected','pressed'); });
+  onlySelected(null);
   // 冷门字母（可用的词太少）降低出现概率，权重越小越难抽到
   var WEIGHT = {x:1, q:2, z:2, j:3, k:3, v:3};
   var letters = 'abcdefghijklmnopqrstuvwxyz';
@@ -633,7 +641,7 @@ async function check(){
     busy = false;
     var cbBtn = document.getElementById('btnCheck');
     cbBtn.classList.remove('pressed');
-    cbBtn.classList.add('selected');
+    onlySelected('btnCheck');
   }
 }
 
