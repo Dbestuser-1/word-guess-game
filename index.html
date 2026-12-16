@@ -324,6 +324,28 @@ function parseDef(text){
   return out.slice(0, 3);
 }
 
+// 统一生成释义区：优先用完整的多词性数据，实在查不到再退回单词条
+async function defBlock(word, hitEntry){
+  var parsed = hitEntry ? parseDef(hitEntry.explain) : [];
+  var cut = !hitEntry || /(\.\.\.|…)\s*$/.test(String(hitEntry.explain || ''));
+  var alt = await fetchIciBa(word);
+  if(alt && alt.length && (cut || parsed.length <= 1 || alt.length > parsed.length)) parsed = alt;
+
+  if(parsed && parsed.length){
+    var html = defsToHtml(parsed);
+    if(html.indexOf('暂无中文释义') < 0) return html;
+  }
+  var zh = curatedCn(word);
+  var list = zh ? zh.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
+  if(!list.length){
+    var t = await fetchTrans(word);
+    list = t ? t.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
+  }
+  return list.length
+    ? '<div class="defRow"><span class="mean">' + meanHtml(list) + '</span></div>'
+    : '<div class="small">（有效单词，暂无中文释义）</div>';
+}
+
 var CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩';
 // 义项前加圈号：①距离不远 ②在附近 ③不久
 function meanHtml(means){
@@ -743,12 +765,7 @@ async function check(){
       else countHard++;
 
       res.className = 'right';
-      var parsed = parseDef(hitEntry.explain);
-      var alt = await fetchIciBa(word);
-      // 有道那条被截断（以 ... 结尾）或只有一个词性时，改用 iciba 的完整释义
-      var cut = /(\.\.\.|…)\s*$/.test(String(hitEntry.explain || ''));
-      if(alt && alt.length && (cut || parsed.length <= 1 || alt.length > parsed.length)) parsed = alt;
-      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + defsToHtml(parsed);
+      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + await defBlock(word, hitEntry);
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
       totalDom.textContent = getTotalEstimate();
       holdAll(res, levelDom, totalDom);
@@ -759,20 +776,7 @@ async function check(){
         else if(lv.tag === "中级词汇") countMid++;
         else countHard++;
         res.className = 'right';
-        var zh = curatedCn(word);
-        var zhList = [];
-        if(zh) zhList = zh.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean);
-        if(!zhList.length){
-          var alt2 = await fetchIciBa(word);
-          if(alt2 && alt2.length) zhList = alt2[0].means.slice(0, 3);
-        }
-        if(!zhList.length){
-          zh = await fetchTrans(word);
-          zhList = zh ? zh.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
-        }
-        res.innerHTML = '✅ 正确！<b>' + word + '</b>' +
-          (zhList.length ? '<div class="defRow"><span class="mean">' + meanHtml(zhList) + '</span></div>'
-              : '<div class="small">（有效单词，暂无中文释义）</div>');
+        res.innerHTML = '✅ 正确！<b>' + word + '</b>' + await defBlock(word, null);
         levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
         totalDom.textContent = getTotalEstimate();
         holdAll(res, levelDom, totalDom);
