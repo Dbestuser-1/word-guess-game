@@ -282,7 +282,6 @@ function pickMeans(list){
   if(!clean.length) clean = list;
   var cand = clean.filter(function(x){ return x.length <= 10; });
   if(!cand.length) cand = [clean[0].slice(0, 10)];
-  if(cand.length <= 4) return cand.slice(0, 3);
   var picked = [];
   cand.forEach(function(c){
     if(picked.length >= 3) return;
@@ -307,7 +306,8 @@ function parseDef(text){
     if(!raw) return;
     var m = raw.match(posReg);
     var pos = m ? m[1].toLowerCase() : '';
-    var body = raw.replace(posReg, '').replace(/<[^>]*>/g, '').replace(/[（(][^)）]*[)）]/g, '').trim();
+    var body = raw.replace(posReg, '').replace(/<[^>]*>/g, '').replace(/[（(][^)）]*[)）]/g, '')
+      .replace(/^&\s*/, '').replace(/^(vi|vt|v)\.\s*/i, '').trim();
     if(!body) return;
     var key = pos || '_';
     if(!group[key]){ group[key] = []; order.push(key); }
@@ -321,7 +321,7 @@ function parseDef(text){
   order.forEach(function(k){
     out.push({pos: k === '_' ? '' : k + '.', means: pickMeans(group[k])});
   });
-  return out.slice(0, 2);
+  return out.slice(0, 3);
 }
 
 var CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩';
@@ -354,6 +354,28 @@ async function fetchEntries(word){
   var data = await jsonp(API + encodeURIComponent(word));
   if(!data || !data.data || !data.data.entries) return [];
   return data.data.entries;
+}
+// 有道的简要释义只有 60 字左右，词性多了会被截断（negative 只剩 adj.），
+// 所以再用 iciba 的 JSONP 接口取完整的「词性+义项」，作为主释义
+var ICIBA = 'https://dict.iciba.com/dictionary/word/suggestion?nums=3&word=';
+var icibaCache = {};
+async function fetchIciBa(word){
+  var key = word.toLowerCase();
+  if(icibaCache[key] !== undefined) return icibaCache[key];
+  try{
+    var data = await jsonp(ICIBA + encodeURIComponent(word));
+    var msg = data && data.message && data.message[0];
+    var out = null;
+    if(msg && String(msg.key || '').toLowerCase() === key && msg.paraphrase){
+      out = parseDef(msg.paraphrase);
+      if(!out.length) out = null;
+    }
+    icibaCache[key] = out;
+    return out;
+  }catch(e){
+    icibaCache[key] = null;
+    return null;
+  }
 }
 
 function pickRefs(entries, letter, count){
@@ -721,7 +743,12 @@ async function check(){
       else countHard++;
 
       res.className = 'right';
-      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + defsToHtml(parseDef(hitEntry.explain));
+      var parsed = parseDef(hitEntry.explain);
+      var alt = await fetchIciBa(word);
+      // 有道那条被截断（以 ... 结尾）或只有一个词性时，改用 iciba 的完整释义
+      var cut = /(\.\.\.|…)\s*$/.test(String(hitEntry.explain || ''));
+      if(alt && alt.length && (cut || parsed.length <= 1 || alt.length > parsed.length)) parsed = alt;
+      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + defsToHtml(parsed);
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
       totalDom.textContent = getTotalEstimate();
       holdAll(res, levelDom, totalDom);
@@ -733,8 +760,16 @@ async function check(){
         else countHard++;
         res.className = 'right';
         var zh = curatedCn(word);
-        if(!zh) zh = await fetchTrans(word);
-        var zhList = zh ? zh.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
+        var zhList = [];
+        if(zh) zhList = zh.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean);
+        if(!zhList.length){
+          var alt2 = await fetchIciBa(word);
+          if(alt2 && alt2.length) zhList = alt2[0].means.slice(0, 3);
+        }
+        if(!zhList.length){
+          zh = await fetchTrans(word);
+          zhList = zh ? zh.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
+        }
         res.innerHTML = '✅ 正确！<b>' + word + '</b>' +
           (zhList.length ? '<div class="defRow"><span class="mean">' + meanHtml(zhList) + '</span></div>'
               : '<div class="small">（有效单词，暂无中文释义）</div>');
