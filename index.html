@@ -573,12 +573,14 @@ function typoPatterns(word){
 async function typoSuggest(word){
   var ps = typoPatterns(word).slice(0, 16);
   if(!ps.length) return [];
-  var jobs = ps.map(function(p){
-    return fetch('https://api.datamuse.com/words?sp=' + encodeURIComponent(p) + '&max=20&md=f')
-      .then(function(r){ return r.ok ? r.json() : []; })
-      .catch(function(){ return []; });
+  // 除了自己拼的通配式，再让 Datamuse 直接按拼写接近程度给一批（兜住更长距离的错）
+  var urls = ps.map(function(p){
+    return 'https://api.datamuse.com/words?sp=' + encodeURIComponent(p) + '&max=20&md=f';
   });
-  var groups = await Promise.all(jobs);
+  urls.push('https://api.datamuse.com/words?sp=' + encodeURIComponent(word) + '&max=20&md=f');
+  var groups = await Promise.all(urls.map(function(u){
+    return fetch(u).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; });
+  }));
   var bag = {};
   groups.forEach(function(arr){
     (arr || []).forEach(function(it){
@@ -586,7 +588,7 @@ async function typoSuggest(word){
       if(!/^[a-z]{3,12}$/.test(w) || w === word || bag[w] !== undefined) return;
       if((it.tags || []).indexOf('prop') >= 0) return;
       var f = fscore(it);
-      if(f < 1) return;          // 词频太低的多半是古写、生僻形，别推给用户
+      if(f < 0.002) return;      // 词频几乎为 0 的多半是古写、生僻形，别推给用户
       bag[w] = f;
     });
   });
