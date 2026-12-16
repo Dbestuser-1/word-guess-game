@@ -48,14 +48,14 @@ button{
 @media (hover:hover) and (pointer:fine){
   button:hover{background:var(--bg-soft);border-color:#d2d7de;}
 }
-/* 按下去才变深色：鼠标 / 触屏都由 JS 加 .pressed，保证手指按住时看得见 */
-button:active,button.pressed{
+/* 按下变深色；提交后保持深色「已选中」，点下一个字母才复位 */
+button:active,button.pressed,button.selected{
   background:#23272e;border-color:#23272e;color:#fff;
   box-shadow:inset 0 2px 6px rgba(0,0,0,.35);
 }
 button:focus{outline:none;}
 button:focus-visible{outline:2px solid rgba(18,183,245,.55);outline-offset:2px;}
-button:disabled,button:disabled.pressed{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;border-color:var(--line);box-shadow:none;}
+button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;border-color:var(--line);box-shadow:none;}
 #result{
   margin-top:16px;font-size:19px;text-align:center;line-height:1.9;
   max-width:540px;width:100%;color:var(--text);
@@ -112,12 +112,14 @@ function tap(btn, fn){
   if(typeof fn === 'function') fn();
 }
 document.querySelectorAll('button').forEach(function(b){
-  b.addEventListener('pointerdown', function(){ b.classList.add('pressed'); });
-  function release(){ setTimeout(function(){ b.classList.remove('pressed'); }, 90); }
-  b.addEventListener('pointerup', release);
-  b.addEventListener('pointercancel', release);
-  b.addEventListener('pointerleave', release);
-  b.addEventListener('blur', release);
+  function press(){ b.classList.add('pressed'); }
+  function release(){ setTimeout(function(){ b.classList.remove('pressed'); }, 80); }
+  b.addEventListener('pointerdown', press);
+  b.addEventListener('mousedown', press);
+  b.addEventListener('touchstart', press, {passive:true});
+  ['pointerup','pointercancel','pointerleave','mouseup','mouseleave','touchend','touchcancel','blur'].forEach(function(ev){
+    b.addEventListener(ev, release);
+  });
 });
 
 // 难度判断规则（基于单词长度+词频经验）
@@ -216,6 +218,7 @@ function refsToHtml(refs){
 }
 
 function newLetter(){
+  document.querySelectorAll('button').forEach(function(b){ b.classList.remove('selected','pressed'); });
   var letters = 'abcdefghijklmnopqrstuvwxyz';
   document.getElementById('letter').textContent = letters.charAt(Math.floor(Math.random() * 26));
   document.getElementById('result').className = '';
@@ -238,7 +241,6 @@ async function check(){
 
   var word = raw.toLowerCase();
   busy = true;
-  document.getElementById('btnCheck').disabled = true;
   res.className = 'loading';
   res.textContent = '🔍 联网查词中…';
 
@@ -302,7 +304,9 @@ async function check(){
     res.textContent = '查不到…检查一下网络（需要联网）';
   }finally{
     busy = false;
-    document.getElementById('btnCheck').disabled = false;
+    var cbBtn = document.getElementById('btnCheck');
+    cbBtn.classList.remove('pressed');
+    cbBtn.classList.add('selected');
   }
 }
 
