@@ -347,14 +347,129 @@ function refsToHtml(refs){
   return html;
 }
 
+// ---- 在线取词：Datamuse 拿词，有道/翻译拿中文 ----
+function fscore(e){
+  var tags = e.tags || [];
+  for(var i = 0; i < tags.length; i++){
+    if(String(tags[i]).indexOf('f:') === 0) return parseFloat(String(tags[i]).slice(2)) || 0;
+  }
+  return 0;
+}
+function badExplain(t){
+  t = String(t || '');
+  if(/姓氏|人名|地名|城市|国家|公司|品牌|缩写|字母表|字母的第|域名|货币|罗马/.test(t)) return true;
+  if(/的复数|的过去式|的过去分词|的第三人称单数|的现在分词|的比较级|的最高级/.test(t)) return true;
+  if(/（[^）]*(国|洲|省|市|县|岛|河|山|镇|州|神话|语|族|教|圣经|希腊|以色列|犹太|美国|英国|法国|德国|中国|日本|印度|非洲|欧洲|亚洲|王朝|朝代|译名|音译)[^）]*）/.test(t)) return true;
+  return false;
+}
+var ROMAN = /^x{0,3}(ix|iv|v?i{0,3})$/;
+var STOP = {};
+('the and for are but not you all any can had her was one our out day get has him his how man new now old see two way who boy did its let put say she too use that with have this will your from they know want been good much some time very when come here just like long make many more only over such take than them well were what then back into year most also made after ask how our own say too old').split(' ').forEach(function(w){ STOP[w] = 1; });
+
+async function onlinePicks(letter){
+  var r = await fetch('https://api.datamuse.com/words?sp=' + encodeURIComponent(letter) + '*&max=1000&md=fp');
+  if(!r.ok) return null;
+  var arr = await r.json();
+  var cand = [], seen = {};
+  for(var i = 0; i < arr.length; i++){
+    var w = String(arr[i].word || '').toLowerCase();
+    var tags = arr[i].tags || [];
+    if(!/^[a-z]{4,11}$/.test(w)) continue;
+    if(w.charAt(0) !== letter) continue;
+    if(usedWords.has(w)) continue;
+    if(ROMAN.test(w)) continue;
+    if(STOP[w]) continue;
+    if(tags.indexOf('prop') >= 0) continue;            // 专有名词
+    var hasPos = false;
+    for(var k = 0; k < tags.length; k++){
+      if(tags[k] === 'n' || tags[k] === 'v' || tags[k] === 'adj' || tags[k] === 'adv'){ hasPos = true; break; }
+    }
+    if(!hasPos) continue;
+    if(/[^s]s$/.test(w) && !/(us|is|ss)$/.test(w)) continue;   // 复数形式
+    if(/ed$/.test(w) && w.length > 5) continue;                // 过去式
+    var f = fscore(arr[i]);
+    if(f < 0.3) continue;
+    if(seen[w]) continue;
+    seen[w] = 1;
+    cand.push({w: w, f: f});
+  }
+  cand.sort(function(a, b){ return b.f - a.f; });
+  if(!cand.length) return null;
+  return {easy: cand.slice(0, 8), adv: cand.slice(8, 60)};
+}
+
+async function zhFor(w){
+  var cn = curatedCn(w);
+  if(cn) return cn;
+  try{
+    var entries = await fetchEntries(w);
+    for(var i = 0; i < entries.length; i++){
+      var e = entries[i];
+      if(e && e.entry && e.entry.toLowerCase() === w && !badExplain(e.explain)){
+        var p = parseDef(e.explain);
+        if(p.length && p[0].pos && p[0].means.length) return p[0].means.slice(0, 2).join('·');
+      }
+    }
+  }catch(err){}
+  return '';
+}
+
+async function buildHint(letter){
+  var out = [];
+  function has(w){ for(var i = 0; i < out.length; i++) if(out[i].w.toLowerCase() === w.toLowerCase()) return true; return false; }
+  var staticList = refHint(letter);
+  var pools = null;
+  try{ pools = await onlinePicks(letter); }catch(e){ pools = null; }
+
+  async function fromOnline(need, adv){
+    if(!pools) return;
+    var pool = adv ? pools.adv : pools.easy;
+    var budget = 16;
+    for(var i = 0; i < pool.length && need > 0 && budget > 0; i++){
+      var w = pool[i].w;
+      if(has(w)) continue;
+      budget--;
+      var cn = await zhFor(w);
+      if(!cn) continue;
+      out.push({w: w, cn: cn, adv: adv});
+      need--;
+    }
+  }
+
+  // x / q / z 这种冷门字母人工挑的更好用，先用内置，再用在线补充
+  var rare = 'xqz'.indexOf(letter) >= 0;
+  if(rare && staticList.length >= 3){
+    staticList.forEach(function(x){ out.push(x); });
+    if(out.length < 5) await fromOnline(5 - out.length, true);
+  }else{
+    await fromOnline(3, false);
+    await fromOnline(2, true);
+    staticList.forEach(function(x){
+      if(out.length < 5 && !has(x.w)) out.push(x);
+    });
+  }
+  return out;
+}
+var hintCache = {};
+
 // 想不出来：给这个词头的几个现成单词
-function hint(){
+async function hint(){
   if(busy) return;
   var letter = document.getElementById('letter').textContent;
   var res = document.getElementById('result');
   var btn = document.getElementById('btnHint');
   clearTip(res);
-  var list = refHint(letter);
+  res.className = 'loading';
+  res.innerHTML = '🔍 正在找 ' + letter + ' 开头的单词…';
+  if(btn) btn.classList.add('selected');
+
+  var base = hintCache[letter];
+  if(!base){
+    try{ base = await buildHint(letter); }catch(e){ base = refHint(letter); }
+    hintCache[letter] = base;
+  }
+  var list = base.filter(function(x){ return !usedWords.has(x.w.toLowerCase()); });
+
   var html;
   if(!list.length){
     html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的词，你已经全都试过一轮了，点「下一个字母」换掉吧</div>';
@@ -371,7 +486,6 @@ function hint(){
   res.className = '';
   res.innerHTML = html;
   autoHide(res, 0);
-  if(btn) btn.classList.add('selected');
 }
 
 // 提示保留 3 秒后自动淡出
