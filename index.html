@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ffd6ec">
+<title>突击检查 · 猜单词</title>
+<style>
+body{margin:0;min-height:100vh;background:#ffd6ec;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:20px;box-sizing:border-box;-webkit-text-size-adjust:100%;}
+h1{font-size:40px;margin:8px;}
+.tip{font-size:18px;color:#333;text-align:center;}
+#letter{font-size:150px;color:#d96a8c;margin:6px 0;line-height:1.1;}
+input{padding:12px 16px;font-size:22px;width:260px;max-width:80vw;border:2px solid #d96a8c;border-radius:10px;outline:none;text-align:center;}
+button{margin:14px 6px;padding:12px 22px;font-size:20px;border:none;border-radius:10px;background:#d96a8c;color:#fff;cursor:pointer;}
+button:disabled{opacity:.5;}
+#result{margin-top:12px;font-size:20px;text-align:center;line-height:1.9;max-width:540px;width:100%;}
+.right{color:#239b42;}
+.wrong{color:#d62828;}
+.loading{color:#666;}
+.small{font-size:17px;color:#444;}
+.level{margin-top:10px;color:#884488;font-weight:bold;text-align:center;}
+.totalEval{margin-top:8px;color:#772277;font-weight:bold;font-size:19px;text-align:center;}
+@media (max-width:430px){
+  h1{font-size:30px;}
+  .tip{font-size:15px;}
+  #letter{font-size:110px;}
+  input{font-size:19px;}
+  button{font-size:17px;padding:11px 16px;margin:8px 4px;}
+  #result{font-size:17px;}
+  .small{font-size:15px;}
+}
+</style>
+</head>
+<body>
+<h1>突击检查</h1>
+<div class="tip">根据首字母，写下你第一个想到的英文单词</div>
+<div id="letter">n</div>
+<input id="answer" placeholder="输入你的单词" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div>
+<button id="btnCheck" onclick="check()">提交</button>
+<button id="btnNext" onclick="newLetter()">下一个字母</button>
+<button onclick="resetStat()">重置统计</button>
+</div>
+<div id="result"></div>
+<div id="levelTip" class="level"></div>
+<div id="totalEval" class="totalEval"></div>
+
+<script>
+var API = 'https://dict.youdao.com/suggest?num=10&ver=3.0&doctype=json&le=en&q=';
+var seq = 0, busy = false;
+// 统计
+let countBasic = 0;
+let countMid = 0;
+let countHard = 0;
+
+// 难度判断规则（基于单词长度+词频经验）
+function getWordLevel(word){
+    const w = word.toLowerCase();
+    const basicList = ["a","an","all","and","are","at","be","big","but","can","cat","dog","do","go","he","hi","hot","in","is","it","me","my","no","not","on","or","red","she","so","sun","ten","the","to","we","yes","you"];
+    if(basicList.includes(w)) return {tag:"基础词汇", estimate:"300～800", score:1};
+    if(w.length <=4) return {tag:"基础词汇", estimate:"800～1500", score:2};
+    if(w.length <=6) return {tag:"中级词汇", estimate:"1500～3000", score:4};
+    return {tag:"高级词汇", estimate:"3000+", score:8};
+}
+
+// 综合评估
+function getTotalEstimate(){
+    const total = countBasic + countMid + countHard;
+    if(total === 0) return "";
+    const totalScore = countBasic * 1 + countMid * 4 + countHard * 8;
+    const avg = totalScore / total;
+    if(avg <= 2) return `📊 综合评估：预估词汇量 800~1500（基础为主），一共答对${total}个`;
+    if(avg <= 4) return `📊 综合评估：预估词汇量 1500~3000（中级水平），一共答对${total}个`;
+    return `📊 综合评估：预估词汇量 3000+（不错的水平），一共答对${total}个`;
+}
+
+function resetStat(){
+    countBasic = 0;
+    countMid = 0;
+    countHard = 0;
+    document.getElementById('totalEval').textContent = "";
+}
+
+function jsonp(url){
+  return new Promise(function(resolve, reject){
+    var cb = '__ydcb' + (++seq) + '_' + Date.now();
+    var s = document.createElement('script');
+    var done = false;
+    function cleanup(){
+      try{ delete window[cb]; }catch(e){ window[cb] = undefined; }
+      if(s.parentNode) s.parentNode.removeChild(s);
+    }
+    window[cb] = function(data){ if(done) return; done = true; cleanup(); resolve(data); };
+    s.onerror = function(){ if(done) return; done = true; cleanup(); reject(new Error('网络错误')); };
+    s.src = url + '&callback=' + cb;
+    document.body.appendChild(s);
+    setTimeout(function(){ if(!done){ done = true; cleanup(); reject(new Error('超时')); } }, 10000);
+  });
+}
+
+// 区分不同词性释义，剔除同义重复
+function cleanDef(text){
+  const parts = text.split(';');
+  const group = {};
+  const posReg = /^([a-zA-Z]+)\./;
+  for(let raw of parts){
+    raw = raw.trim();
+    const posMatch = raw.match(posReg);
+    let pos = posMatch ? posMatch[1] : "other";
+    let expl = raw.replace(posReg,"").trim();
+    expl = expl.replace(/<[^>]*>/g, '').replace(/[（(][^)）]*[)）]/g,'').trim();
+    if(!expl) continue;
+    if(!group[pos]) group[pos] = [];
+    group[pos].push(expl);
+  }
+  const final = [];
+  for(let p in group){
+    if(final.length >=3) break;
+    final.push(group[p][0]);
+  }
+  return final;
+}
+
+async function fetchEntries(word){
+  var data = await jsonp(API + encodeURIComponent(word));
+  if(!data || !data.data || !data.data.entries) return [];
+  return data.data.entries;
+}
+
+function pickRefs(entries, letter, count){
+  var out = [];
+  for(var i = 0; i < entries.length && out.length < count; i++){
+    var e = entries[i];
+    if(!e || !e.entry) continue;
+    if(e.entry.toLowerCase().charAt(0) !== letter) continue;
+    var cn = cleanDef(e.explain);
+    out.push({w: e.entry, cn: cn.length ? cn.slice(0, 2).join('、') : '暂无释义'});
+  }
+  return out;
+}
+
+function refsToHtml(refs){
+  if(!refs.length) return '<div class="small">（没找到同首字母的参考词）</div>';
+  var html = '<div class="small">给你几个参考：</div>';
+  for(var i = 0; i < refs.length; i++){
+    html += '<div class="small">' + refs[i].w + '（' + refs[i].cn + '）</div>';
+  }
+  return html;
+}
+
+function newLetter(){
+  var letters = 'abcdefghijklmnopqrstuvwxyz';
+  document.getElementById('letter').textContent = letters.charAt(Math.floor(Math.random() * 26));
+  document.getElementById('result').className = '';
+  document.getElementById('result').innerHTML = '';
+  document.getElementById('answer').value = '';
+  document.getElementById('levelTip').textContent = "";
+  document.getElementById('answer').focus();
+}
+
+async function check(){
+  if(busy) return;
+  var letter = document.getElementById('letter').textContent;
+  var raw = document.getElementById('answer').value.trim();
+  var res = document.getElementById('result');
+  const levelDom = document.getElementById('levelTip');
+  const totalDom = document.getElementById('totalEval');
+  levelDom.textContent = '';
+
+  if(!raw){ res.className = 'wrong'; res.textContent = '还没写呢'; return; }
+
+  var word = raw.toLowerCase();
+  busy = true;
+  document.getElementById('btnCheck').disabled = true;
+  res.className = 'loading';
+  res.textContent = '🔍 联网查词中…';
+
+  try{
+    if(word.charAt(0) !== letter){
+      var refs0 = pickRefs(await fetchEntries(letter), letter, 3);
+      res.className = 'wrong';
+      res.innerHTML = '❌ 首字母不对哦，这题是 <b>' + letter + '</b> 开头' + refsToHtml(refs0);
+      return;
+    }
+
+    var entries = await fetchEntries(word);
+    let hitEntry = null;
+    for(var i = 0; i < entries.length; i++){
+      var e = entries[i];
+      if(e && e.entry && e.entry.toLowerCase() === word){
+        hitEntry = e;
+        break;
+      }
+    }
+
+    var real = false;
+    try{
+      var r = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word));
+      real = r.ok;
+    }catch(err){ real = false; }
+
+    if(hitEntry){
+      const lv = getWordLevel(word);
+      if(lv.tag === "基础词汇") countBasic++;
+      else if(lv.tag === "中级词汇") countMid++;
+      else countHard++;
+
+      var cns = cleanDef(hitEntry.explain).slice(0, 3);
+      res.className = 'right';
+      let lines = '';
+      for(var j = 0; j < cns.length; j++){
+        lines += '<div>' + (j + 1) + '. ' + cns[j] + '</div>';
+      }
+      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + lines;
+      levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
+      totalDom.textContent = getTotalEstimate();
+    }else{
+      var refs = pickRefs(entries, letter, 3);
+      if(real){
+        const lv = getWordLevel(word);
+        if(lv.tag === "基础词汇") countBasic++;
+        else if(lv.tag === "中级词汇") countMid++;
+        else countHard++;
+        res.className = 'right';
+        res.innerHTML = '✅ 正确！<b>' + word + '</b><div class="small">（有效单词，暂无中文释义）</div>';
+        levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
+        totalDom.textContent = getTotalEstimate();
+      }else{
+        res.className = 'wrong';
+        res.innerHTML = '⚠️ ' + word + ' 不是有效的英文单词' + refsToHtml(refs);
+      }
+    }
+  }catch(err){
+    res.className = 'wrong';
+    res.textContent = '查不到…检查一下网络（需要联网）';
+  }finally{
+    busy = false;
+    document.getElementById('btnCheck').disabled = false;
+  }
+}
+
+document.getElementById('answer').addEventListener('keydown', function(e){
+  if(e.key === 'Enter') check();
+});
+</script>
+</body>
+</html>
