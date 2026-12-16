@@ -67,6 +67,10 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 .defRow{display:flex;align-items:flex-start;gap:10px;text-align:left;margin:8px auto 0;max-width:460px;font-size:17px;line-height:1.7;}
 .defRow .pos{flex:0 0 42px;color:#0b8fbf;font-weight:700;font-size:14px;letter-spacing:.3px;padding-top:2px;text-transform:lowercase;}
 .defRow .mean{flex:1;color:#2b3038;}
+.hintTip{font-size:16px;color:#5a616b;margin-bottom:8px;}
+.hintItem{display:flex;justify-content:space-between;align-items:baseline;gap:14px;max-width:360px;margin:7px auto 0;padding:9px 16px;border:1px solid var(--line);border-radius:10px;background:#fafbfc;font-size:17px;text-align:left;}
+.hintItem b{color:#1a1a1a;font-weight:700;}
+.hintItem span{color:#6b7280;font-size:15px;}
 .small{font-size:16px;color:#5a616b;line-height:1.8;}
 .level{
   margin-top:12px;color:#0c8ec2;font-weight:600;font-size:16px;text-align:center;
@@ -84,6 +88,7 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
   #result{font-size:17px;}
   .defRow{font-size:16px;gap:8px;max-width:88vw;}
   .defRow .pos{flex:0 0 36px;font-size:13px;}
+  .hintItem{font-size:16px;}
   .small{font-size:15px;}
   .level{font-size:15px;}
   .totalEval{font-size:16px;}
@@ -97,6 +102,7 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 <input id="answer" placeholder="输入你的单词" autocomplete="off" autocapitalize="off" spellcheck="false">
 <div class="btns">
 <button id="btnCheck" onclick="tap(this, check)">提交</button>
+<button id="btnHint" onclick="tap(this, hint)">想不出来</button>
 <button id="btnNext" onclick="tap(this, newLetter)">下一个字母</button>
 <button onclick="tap(this, resetStat)">重置统计</button>
 </div>
@@ -172,7 +178,60 @@ function jsonp(url){
   });
 }
 
-// 把 "adj. 新的；新出现的，崭新的；…" 拆成 {词性, 短义项} 两组结构
+// 每个字母的常用词，给「想不出来」和参考词用
+var WORDS = {
+ a:[["apple","苹果"],["animal","动物"],["answer","回答"],["art","艺术"],["arm","手臂"],["away","离开"]],
+ b:[["book","书"],["bird","鸟"],["blue","蓝色"],["bread","面包"],["build","建造"],["busy","忙的"]],
+ c:[["cat","猫"],["city","城市"],["clean","干净的"],["coffee","咖啡"],["cold","冷的"],["carry","携带"]],
+ d:[["dog","狗"],["door","门"],["dream","梦"],["drink","喝"],["dark","黑暗的"],["dance","跳舞"]],
+ e:[["eat","吃"],["egg","蛋"],["easy","容易的"],["earth","地球"],["empty","空的"],["evening","傍晚"]],
+ f:[["fish","鱼"],["food","食物"],["friend","朋友"],["family","家庭"],["fast","快的"],["flower","花"]],
+ g:[["game","游戏"],["girl","女孩"],["green","绿色"],["glass","玻璃"],["grow","生长"],["gift","礼物"]],
+ h:[["hand","手"],["happy","快乐的"],["house","房子"],["hot","热的"],["horse","马"],["help","帮助"]],
+ i:[["ice","冰"],["idea","想法"],["image","图像"],["insect","昆虫"],["inside","在里面"],["island","岛"]],
+ j:[["job","工作"],["jump","跳"],["juice","果汁"],["jacket","夹克"],["joke","玩笑"],["join","加入"]],
+ k:[["key","钥匙"],["king","国王"],["kind","善良的"],["knife","刀"],["knee","膝盖"],["kitchen","厨房"]],
+ l:[["lake","湖"],["lamp","灯"],["learn","学习"],["letter","信"],["light","光"],["listen","听"]],
+ m:[["milk","牛奶"],["moon","月亮"],["music","音乐"],["money","钱"],["mother","母亲"],["market","市场"]],
+ n:[["name","名字"],["near","附近"],["night","夜晚"],["nose","鼻子"],["number","数字"],["news","新闻"]],
+ o:[["open","打开"],["orange","橙子"],["ocean","海洋"],["office","办公室"],["old","老的"],["order","命令"]],
+ p:[["paper","纸"],["park","公园"],["people","人们"],["phone","电话"],["picture","图片"],["play","玩"]],
+ q:[["question","问题"],["quick","快的"],["quiet","安静的"],["queen","女王"],["quite","相当"],["quiz","测验"]],
+ r:[["rain","雨"],["read","读"],["red","红色"],["river","河"],["road","路"],["room","房间"]],
+ s:[["school","学校"],["sea","海"],["sleep","睡觉"],["small","小的"],["snow","雪"],["story","故事"]],
+ t:[["table","桌子"],["tea","茶"],["teacher","老师"],["time","时间"],["today","今天"],["tree","树"]],
+ u:[["under","在下面"],["unit","单元"],["up","向上"],["use","使用"],["usual","通常的"],["uncle","叔叔"]],
+ v:[["very","很"],["video","视频"],["view","景色"],["visit","拜访"],["voice","声音"],["village","村庄"]],
+ w:[["water","水"],["week","星期"],["window","窗户"],["winter","冬天"],["word","单词"],["work","工作"]],
+ x:[["x-ray","X 光"],["xylophone","木琴"],["xenon","氙气"],["xerox","复印"]],
+ y:[["year","年"],["yellow","黄色"],["yes","是"],["young","年轻的"],["yesterday","昨天"],["yard","院子"]],
+ z:[["zero","零"],["zoo","动物园"],["zone","区域"],["zip","拉链"],["zebra","斑马"],["zoom","放大"]]
+};
+function refWords(letter, n){
+  var arr = WORDS[letter] || [];
+  return arr.slice(0, n || 3).map(function(p){ return {w: p[0], cn: p[1]}; });
+}
+
+// 同一词性下只留意思真的不同的义项
+function pickMeans(list){
+  var cand = list.filter(function(x){ return x.length <= 10; });
+  if(!cand.length) cand = [list[0].slice(0, 10)];
+  if(cand.length <= 4) return cand.slice(0, 3);
+  var picked = [];
+  cand.forEach(function(c){
+    if(picked.length >= 3) return;
+    var dup = picked.some(function(p){
+      var set = {}, hit = 0, i;
+      for(i = 0; i < p.length; i++) set[p.charAt(i)] = 1;
+      for(i = 0; i < c.length; i++) if(set[c.charAt(i)]) hit++;
+      return hit / Math.min(p.length, c.length) >= 0.6;
+    });
+    if(!dup) picked.push(c);
+  });
+  return picked.length ? picked : cand.slice(0, 3);
+}
+
+// 把 "adj. 新的；新出现的，崭新的；…" 拆成 {词性, 不同义项}
 function parseDef(text){
   var parts = String(text || '').split(';');
   var order = [], group = {};
@@ -194,10 +253,7 @@ function parseDef(text){
   });
   var out = [];
   order.forEach(function(k){
-    var list = group[k];
-    var short = list.filter(function(x){ return x.length <= 10; });
-    if(!short.length) short = [list[0].slice(0, 10)];
-    out.push({pos: k === '_' ? '' : k + '.', means: short.slice(0, 3)});
+    out.push({pos: k === '_' ? '' : k + '.', means: pickMeans(group[k])});
   });
   return out.slice(0, 2);
 }
@@ -232,12 +288,30 @@ function pickRefs(entries, letter, count){
 }
 
 function refsToHtml(refs){
-  if(!refs.length) return '<div class="small">（没找到同首字母的参考词）</div>';
+  if(!refs.length) return '<div class="small">（这个词头暂时没有参考词）</div>';
   var html = '<div class="small">给你几个参考：</div>';
   for(var i = 0; i < refs.length; i++){
     html += '<div class="small">' + refs[i].w + '（' + refs[i].cn + '）</div>';
   }
   return html;
+}
+
+// 想不出来：给这个词头的几个现成单词
+function hint(){
+  if(busy) return;
+  var letter = document.getElementById('letter').textContent;
+  var res = document.getElementById('result');
+  var btn = document.getElementById('btnHint');
+  clearTip(res);
+  var list = refWords(letter, 5);
+  var html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的单词，挑一个记住：</div>';
+  for(var i = 0; i < list.length; i++){
+    html += '<div class="hintItem"><b>' + list[i].w + '</b><span>' + list[i].cn + '</span></div>';
+  }
+  res.className = '';
+  res.innerHTML = html;
+  autoHide(res, 0);
+  if(btn) btn.classList.add('selected');
 }
 
 // 提示保留 3 秒后自动淡出
@@ -304,7 +378,7 @@ async function check(){
 
   try{
     if(word.charAt(0) !== letter){
-      var refs0 = pickRefs(await fetchEntries(letter), letter, 3);
+      var refs0 = refWords(letter, 3);
       res.className = 'wrong';
       res.innerHTML = '❌ 首字母不对哦，这题是 <b>' + letter + '</b> 开头' + refsToHtml(refs0);
       return;
@@ -338,7 +412,7 @@ async function check(){
       totalDom.textContent = getTotalEstimate();
       holdAll(res, levelDom, totalDom);
     }else{
-      var refs = pickRefs(entries, letter, 3);
+      var refs = refWords(letter, 3);
       if(real){
         const lv = getWordLevel(word);
         if(lv.tag === "基础词汇") countBasic++;
