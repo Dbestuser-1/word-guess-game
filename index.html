@@ -242,10 +242,11 @@ function clearTip(el){
   el.style.opacity = '1';
   el.innerHTML = '';
 }
-function fadeAll(res, levelDom, totalDom){
-  autoHide(res, KEEP_MS);
-  autoHide(levelDom, KEEP_MS);
-  autoHide(totalDom, KEEP_MS);
+// 带内容的结果（释义、参考词、难度、综合评估）常驻，直到点下一个字母
+function holdAll(res, levelDom, totalDom){
+  autoHide(res, 0);
+  autoHide(levelDom, 0);
+  autoHide(totalDom, 0);
 }
 
 function newLetter(){
@@ -283,7 +284,6 @@ async function check(){
       var refs0 = pickRefs(await fetchEntries(letter), letter, 3);
       res.className = 'wrong';
       res.innerHTML = '❌ 首字母不对哦，这题是 <b>' + letter + '</b> 开头' + refsToHtml(refs0);
-      fadeAll(res, levelDom, totalDom);
       return;
     }
 
@@ -318,7 +318,7 @@ async function check(){
       res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + lines;
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
       totalDom.textContent = getTotalEstimate();
-      fadeAll(res, levelDom, totalDom);
+      holdAll(res, levelDom, totalDom);
     }else{
       var refs = pickRefs(entries, letter, 3);
       if(real){
@@ -330,17 +330,17 @@ async function check(){
         res.innerHTML = '✅ 正确！<b>' + word + '</b><div class="small">（有效单词，暂无中文释义）</div>';
         levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
         totalDom.textContent = getTotalEstimate();
-        fadeAll(res, levelDom, totalDom);
+        holdAll(res, levelDom, totalDom);
       }else{
         res.className = 'wrong';
         res.innerHTML = '⚠️ ' + word + ' 不是有效的英文单词' + refsToHtml(refs);
-        fadeAll(res, levelDom, totalDom);
+        holdAll(res, levelDom, totalDom);
       }
     }
   }catch(err){
     res.className = 'wrong';
     res.innerHTML = '查不到…检查一下网络（需要联网）';
-    fadeAll(res, levelDom, totalDom);
+    autoHide(res, KEEP_MS);
   }finally{
     busy = false;
     var cbBtn = document.getElementById('btnCheck');
