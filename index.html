@@ -455,6 +455,89 @@ async function zhFor(w){
   return '';
 }
 
+// ---- 拼写纠错：猜你想输的词 ----
+// 编辑距离（允许相邻字母颠倒算 1 步，因为手滑最常见就是两个字母打反）
+function lev(a, b){
+  var m = a.length, n = b.length, i, j;
+  var d = [];
+  for(i = 0; i <= m; i++){
+    d[i] = [i];
+  }
+  for(j = 0; j <= n; j++) d[0][j] = j;
+  for(i = 1; i <= m; i++){
+    for(j = 1; j <= n; j++){
+      var cost = a.charAt(i-1) === b.charAt(j-1) ? 0 : 1;
+      d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + cost);
+      if(i > 1 && j > 1 && a.charAt(i-1) === b.charAt(j-2) && a.charAt(i-2) === b.charAt(j-1)){
+        d[i][j] = Math.min(d[i][j], d[i-2][j-2] + 1);
+      }
+    }
+  }
+  return d[m][n];
+}
+// 两个词开头相同的字母数，用来在距离相同时优先选更像的那个
+function sameHead(a, b){
+  var i = 0;
+  while(i < a.length && i < b.length && a.charAt(i) === b.charAt(i)) i++;
+  return i;
+}
+// 生成「打错一个字母 / 多打 / 少打 / 相邻颠倒」的通配式，四类轮流取，保证短词也能覆盖到
+function typoPatterns(word){
+  var rep = [], del = [], ins = [], swp = [], seen = {}, out = [];
+  function push(bag, p){
+    if(p === word || p.length < 2) return;
+    bag.push(p);
+  }
+  for(var i = 0; i < word.length; i++){
+    push(rep, word.slice(0, i) + '?' + word.slice(i + 1));          // 错字母
+    push(del, word.slice(0, i) + word.slice(i + 1));                // 多字母
+    push(ins, word.slice(0, i) + '?' + word.slice(i));              // 少字母
+    if(i + 1 < word.length) push(swp, word.slice(0, i) + word.charAt(i+1) + word.charAt(i) + word.slice(i + 2)); // 相邻颠倒
+  }
+  var order = [swp, rep, ins, del];
+  for(var g = 0; g < order.length; g++){
+    for(var j = 0; j < order[g].length; j++){
+      var p = order[g][j];
+      if(!p || seen[p]) continue;
+      seen[p] = 1;
+      out.push(p);
+    }
+  }
+  return out;
+}
+async function typoSuggest(word){
+  var ps = typoPatterns(word).slice(0, 16);
+  if(!ps.length) return [];
+  var jobs = ps.map(function(p){
+    return fetch('https://api.datamuse.com/words?sp=' + encodeURIComponent(p) + '&max=20&md=f')
+      .then(function(r){ return r.ok ? r.json() : []; })
+      .catch(function(){ return []; });
+  });
+  var groups = await Promise.all(jobs);
+  var bag = {};
+  groups.forEach(function(arr){
+    (arr || []).forEach(function(it){
+      var w = String(it.word || '').toLowerCase();
+      if(!/^[a-z]{3,12}$/.test(w) || w === word || bag[w] !== undefined) return;
+      if((it.tags || []).indexOf('prop') >= 0) return;
+      var f = fscore(it);
+      if(f < 1) return;          // 词频太低的多半是古写、生僻形，别推给用户
+      bag[w] = f;
+    });
+  });
+  var cands = Object.keys(bag).map(function(w){
+    return {w: w, f: bag[w], d: lev(word, w), h: sameHead(word, w)};
+  }).filter(function(x){ return x.d <= 2; })
+    .sort(function(a, b){ return a.d - b.d || b.h - a.h || b.f - a.f; });
+  var out = [];
+  for(var i = 0; i < cands.length && out.length < 3; i++){
+    var cn = await zhFor(cands[i].w);
+    if(!cn) continue;
+    out.push({w: cands[i].w, cn: cn});
+  }
+  return out;
+}
+
 async function buildHint(letter){
   var out = [];
   function has(w){ for(var i = 0; i < out.length; i++) if(out[i].w.toLowerCase() === w.toLowerCase()) return true; return false; }
@@ -660,7 +743,13 @@ async function check(){
         holdAll(res, levelDom, totalDom);
       }else{
         res.className = 'wrong';
-        res.innerHTML = '⚠️ ' + word + ' 不是有效的英文单词' + await refBlock(letter);
+        var guess = await typoSuggest(word);
+        var guessHtml = guess.length
+          ? '<div class="small">🤔 猜你想输的是：</div>' + guess.map(function(g){
+              return '<div class="small">' + g.w + '（' + g.cn + '）</div>';
+            }).join('')
+          : '';
+        res.innerHTML = '⚠️ ' + word + ' 不是有效的英文单词' + guessHtml + await refBlock(letter);
         holdAll(res, levelDom, totalDom);
       }
     }
