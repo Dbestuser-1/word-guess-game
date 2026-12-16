@@ -26,7 +26,7 @@ body{
 }
 h1{font-size:36px;margin:6px;font-weight:700;letter-spacing:1px;color:var(--text);}
 .tip{font-size:16px;color:var(--text-sub);text-align:center;line-height:1.7;}
-#letter{font-size:140px;color:var(--qq-blue);margin:4px 0;line-height:1.1;font-weight:700;}
+#letter{font-size:140px;color:var(--qq-blue);margin:6px 0 28px;line-height:1.15;font-weight:700;}
 input{
   padding:13px 16px;font-size:20px;width:280px;max-width:82vw;
   border:1.5px solid var(--line);border-radius:10px;outline:none;text-align:center;
@@ -75,7 +75,7 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 @media (max-width:430px){
   h1{font-size:28px;}
   .tip{font-size:14px;}
-  #letter{font-size:104px;}
+  #letter{font-size:104px;margin:6px 0 22px;}
   input{font-size:18px;padding:12px 14px;}
   button{font-size:15px;padding:0 18px;}
   #result{font-size:17px;}
@@ -217,14 +217,47 @@ function refsToHtml(refs){
   return html;
 }
 
+// 提示保留 3 秒后自动淡出
+var KEEP_MS = 3000;
+function autoHide(el, ms){
+  el.__n = (el.__n || 0) + 1;
+  var my = el.__n;
+  clearTimeout(el.__t1); clearTimeout(el.__t2);
+  el.style.transition = 'none';
+  el.style.opacity = '1';
+  if(!ms) return;
+  el.__t1 = setTimeout(function(){
+    if(el.__n !== my) return;
+    el.style.transition = 'opacity .45s ease';
+    el.style.opacity = '0';
+    el.__t2 = setTimeout(function(){
+      if(el.__n === my) el.innerHTML = '';
+    }, 500);
+  }, ms);
+}
+function clearTip(el){
+  el.__n = (el.__n || 0) + 1;
+  clearTimeout(el.__t1); clearTimeout(el.__t2);
+  el.style.transition = 'none';
+  el.style.opacity = '1';
+  el.innerHTML = '';
+}
+function fadeAll(res, levelDom, totalDom){
+  autoHide(res, KEEP_MS);
+  autoHide(levelDom, KEEP_MS);
+  autoHide(totalDom, KEEP_MS);
+}
+
 function newLetter(){
   document.querySelectorAll('button').forEach(function(b){ b.classList.remove('selected','pressed'); });
   var letters = 'abcdefghijklmnopqrstuvwxyz';
   document.getElementById('letter').textContent = letters.charAt(Math.floor(Math.random() * 26));
-  document.getElementById('result').className = '';
-  document.getElementById('result').innerHTML = '';
+  var res = document.getElementById('result');
+  res.className = '';
+  clearTip(res);
+  clearTip(document.getElementById('levelTip'));
+  clearTip(document.getElementById('totalEval'));
   document.getElementById('answer').value = '';
-  document.getElementById('levelTip').textContent = "";
   document.getElementById('answer').focus();
 }
 
@@ -237,18 +270,20 @@ async function check(){
   const totalDom = document.getElementById('totalEval');
   levelDom.textContent = '';
 
-  if(!raw){ res.className = 'wrong'; res.textContent = '还没写呢'; return; }
+  if(!raw){ res.className = 'wrong'; res.innerHTML = '还没写呢'; autoHide(res, KEEP_MS); return; }
 
   var word = raw.toLowerCase();
   busy = true;
+  clearTip(res);
   res.className = 'loading';
-  res.textContent = '🔍 联网查词中…';
+  res.innerHTML = '🔍 联网查词中…';
 
   try{
     if(word.charAt(0) !== letter){
       var refs0 = pickRefs(await fetchEntries(letter), letter, 3);
       res.className = 'wrong';
       res.innerHTML = '❌ 首字母不对哦，这题是 <b>' + letter + '</b> 开头' + refsToHtml(refs0);
+      fadeAll(res, levelDom, totalDom);
       return;
     }
 
@@ -283,6 +318,7 @@ async function check(){
       res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + lines;
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
       totalDom.textContent = getTotalEstimate();
+      fadeAll(res, levelDom, totalDom);
     }else{
       var refs = pickRefs(entries, letter, 3);
       if(real){
@@ -294,14 +330,17 @@ async function check(){
         res.innerHTML = '✅ 正确！<b>' + word + '</b><div class="small">（有效单词，暂无中文释义）</div>';
         levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
         totalDom.textContent = getTotalEstimate();
+        fadeAll(res, levelDom, totalDom);
       }else{
         res.className = 'wrong';
         res.innerHTML = '⚠️ ' + word + ' 不是有效的英文单词' + refsToHtml(refs);
+        fadeAll(res, levelDom, totalDom);
       }
     }
   }catch(err){
     res.className = 'wrong';
-    res.textContent = '查不到…检查一下网络（需要联网）';
+    res.innerHTML = '查不到…检查一下网络（需要联网）';
+    fadeAll(res, levelDom, totalDom);
   }finally{
     busy = false;
     var cbBtn = document.getElementById('btnCheck');
