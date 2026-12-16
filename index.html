@@ -49,16 +49,14 @@ button.primary{color:var(--qq-blue-deep);border-color:rgba(18,183,245,.55);}
   button:hover{background:var(--bg-soft);border-color:#d2d7de;}
   button.primary:hover{background:rgba(18,183,245,.08);border-color:var(--qq-blue);}
 }
-button:active{
-  background:var(--qq-blue);border-color:var(--qq-blue);color:#fff;
-  transform:translateY(1px) scale(.985);
-  box-shadow:inset 0 1px 4px rgba(0,0,0,.16);
+/* 按下去才变深色：鼠标 / 触屏都由 JS 加 .pressed，保证手指按住时看得见 */
+button:active,button.pressed{
+  background:#23272e;border-color:#23272e;color:#fff;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.35);
 }
 button:focus{outline:none;}
 button:focus-visible{outline:2px solid rgba(18,183,245,.55);outline-offset:2px;}
-button:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none;background:#f2f4f7;color:#9aa1ab;border-color:var(--line);}
-button.flash{animation:pop .26s ease;}
-@keyframes pop{0%{transform:scale(1);}45%{transform:scale(.94);}100%{transform:scale(1);}}
+button:disabled,button:disabled.pressed{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;border-color:var(--line);box-shadow:none;}
 #result{
   margin-top:16px;font-size:19px;text-align:center;line-height:1.9;
   max-width:540px;width:100%;color:var(--text);
@@ -110,13 +108,18 @@ let countBasic = 0;
 let countMid = 0;
 let countHard = 0;
 
-// 按钮按下反馈
+// 按钮：按住变深色，松开回白
 function tap(btn, fn){
-  btn.classList.remove('flash');
-  void btn.offsetWidth;
-  btn.classList.add('flash');
   if(typeof fn === 'function') fn();
 }
+document.querySelectorAll('button').forEach(function(b){
+  b.addEventListener('pointerdown', function(){ b.classList.add('pressed'); });
+  function release(){ setTimeout(function(){ b.classList.remove('pressed'); }, 90); }
+  b.addEventListener('pointerup', release);
+  b.addEventListener('pointercancel', release);
+  b.addEventListener('pointerleave', release);
+  b.addEventListener('blur', release);
+});
 
 // 难度判断规则（基于单词长度+词频经验）
 function getWordLevel(word){
