@@ -118,6 +118,8 @@ var seq = 0, busy = false;
 let countBasic = 0;
 let countMid = 0;
 let countHard = 0;
+// 本轮已经提交过的单词，重复输入不再计入
+var usedWords = new Set();
 
 // 按钮：按住变深色，松开回白
 function tap(btn, fn){
@@ -359,6 +361,7 @@ function holdAll(res, levelDom, totalDom){
 
 function newLetter(){
   document.querySelectorAll('button').forEach(function(b){ b.classList.remove('selected','pressed'); });
+  usedWords.clear();
   var letters = 'abcdefghijklmnopqrstuvwxyz';
   document.getElementById('letter').textContent = letters.charAt(Math.floor(Math.random() * 26));
   var res = document.getElementById('result');
@@ -382,6 +385,15 @@ async function check(){
   if(!raw){ res.className = 'wrong'; res.innerHTML = '还没写呢'; autoHide(res, KEEP_MS); return; }
 
   var word = raw.toLowerCase();
+
+  if(usedWords.has(word)){
+    res.className = 'wrong';
+    res.innerHTML = '🔁 “' + word + '” 这一轮已经输入过了，换一个';
+    autoHide(res, KEEP_MS);
+    return;
+  }
+  usedWords.add(word);
+
   busy = true;
   clearTip(res);
   res.className = 'loading';
@@ -441,6 +453,7 @@ async function check(){
       }
     }
   }catch(err){
+    usedWords.delete(word);
     res.className = 'wrong';
     res.innerHTML = '查不到…检查一下网络（需要联网）';
     autoHide(res, KEEP_MS);
