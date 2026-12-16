@@ -3,31 +3,85 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#ffd6ec">
+<meta name="theme-color" content="#ffffff">
 <title>突击检查 · 猜单词</title>
 <style>
-body{margin:0;min-height:100vh;background:#ffd6ec;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:20px;box-sizing:border-box;-webkit-text-size-adjust:100%;}
-h1{font-size:40px;margin:8px;}
-.tip{font-size:18px;color:#333;text-align:center;}
-#letter{font-size:150px;color:#d96a8c;margin:6px 0;line-height:1.1;}
-input{padding:12px 16px;font-size:22px;width:260px;max-width:80vw;border:2px solid #d96a8c;border-radius:10px;outline:none;text-align:center;}
-button{margin:14px 6px;padding:12px 22px;font-size:20px;border:none;border-radius:10px;background:#d96a8c;color:#fff;cursor:pointer;}
-button:disabled{opacity:.5;}
-#result{margin-top:12px;font-size:20px;text-align:center;line-height:1.9;max-width:540px;width:100%;}
-.right{color:#239b42;}
-.wrong{color:#d62828;}
-.loading{color:#666;}
-.small{font-size:17px;color:#444;}
-.level{margin-top:10px;color:#884488;font-weight:bold;text-align:center;}
-.totalEval{margin-top:8px;color:#772277;font-weight:bold;font-size:19px;text-align:center;}
+:root{
+  --qq-blue:#12b7f5;
+  --qq-blue-dark:#0fa3dd;
+  --qq-blue-deep:#0c8ec2;
+  --text:#1a1a1a;
+  --text-sub:#8a8f99;
+  --line:#e3e6eb;
+  --bg-soft:#f5f6f8;
+  --ok:#12b76a;
+  --err:#f04438;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{
+  margin:0;min-height:100vh;background:#fff;color:var(--text);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif;
+  padding:24px 20px;-webkit-text-size-adjust:100%;
+}
+h1{font-size:36px;margin:6px;font-weight:700;letter-spacing:1px;color:var(--text);}
+.tip{font-size:16px;color:var(--text-sub);text-align:center;line-height:1.7;}
+#letter{font-size:140px;color:var(--qq-blue);margin:4px 0;line-height:1.1;font-weight:700;}
+input{
+  padding:13px 16px;font-size:20px;width:280px;max-width:82vw;
+  border:1.5px solid var(--line);border-radius:10px;outline:none;text-align:center;
+  color:var(--text);background:#fff;transition:border-color .18s ease, box-shadow .18s ease;
+}
+input::placeholder{color:#b8bec8;}
+input:focus{border-color:var(--qq-blue);box-shadow:0 0 0 3px rgba(18,183,245,.15);}
+.btns{display:flex;flex-wrap:wrap;justify-content:center;}
+button{
+  margin:12px 5px;padding:12px 24px;font-size:17px;font-weight:600;
+  border:1.5px solid transparent;border-radius:10px;cursor:pointer;
+  color:#fff;background:var(--qq-blue);
+  transition:background-color .16s ease, box-shadow .16s ease, transform .08s ease, color .16s ease, border-color .16s ease;
+  box-shadow:0 2px 6px rgba(18,183,245,.28);
+  user-select:none;
+}
+button:hover{background:var(--qq-blue-dark);box-shadow:0 4px 12px rgba(18,183,245,.34);}
+button:active{background:var(--qq-blue-deep);transform:translateY(1px) scale(.985);box-shadow:inset 0 1px 3px rgba(6,60,85,.25);}
+button:focus-visible{outline:2px solid var(--qq-blue);outline-offset:2px;}
+button:disabled{opacity:.6;cursor:not-allowed;transform:none;box-shadow:none;background:#8fd6f2;}
+button.ghost{
+  color:#4a5058;background:#fff;border-color:var(--line);box-shadow:none;
+}
+button.ghost:hover{background:var(--bg-soft);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.06);}
+button.ghost:active{background:#e9ecf0;transform:translateY(1px) scale(.985);box-shadow:inset 0 1px 3px rgba(0,0,0,.1);}
+button.ghost:disabled{background:#f7f8fa;color:#b8bec8;border-color:var(--line);box-shadow:none;}
+button.small{padding:9px 16px;font-size:15px;font-weight:500;}
+button.flash{animation:pop .26s ease;}
+@keyframes pop{0%{transform:scale(1);}45%{transform:scale(.94);}100%{transform:scale(1);}}
+#result{
+  margin-top:16px;font-size:19px;text-align:center;line-height:1.9;
+  max-width:540px;width:100%;color:var(--text);
+  min-height:28px;
+}
+.right{color:var(--ok);}
+.wrong{color:var(--err);}
+.loading{color:var(--text-sub);}
+.small{font-size:16px;color:#5a616b;line-height:1.8;}
+.level{
+  margin-top:12px;color:#0c8ec2;font-weight:600;font-size:16px;text-align:center;
+  background:rgba(18,183,245,.08);border:1px solid rgba(18,183,245,.22);
+  border-radius:20px;padding:6px 16px;display:inline-block;
+}
+.level:empty{display:none;}
+.totalEval{margin-top:12px;color:var(--text);font-weight:600;font-size:17px;text-align:center;}
 @media (max-width:430px){
-  h1{font-size:30px;}
-  .tip{font-size:15px;}
-  #letter{font-size:110px;}
-  input{font-size:19px;}
-  button{font-size:17px;padding:11px 16px;margin:8px 4px;}
+  h1{font-size:28px;}
+  .tip{font-size:14px;}
+  #letter{font-size:104px;}
+  input{font-size:18px;padding:12px 14px;}
+  button{font-size:16px;padding:11px 18px;margin:8px 4px;}
   #result{font-size:17px;}
   .small{font-size:15px;}
+  .level{font-size:15px;}
+  .totalEval{font-size:16px;}
 }
 </style>
 </head>
@@ -36,10 +90,10 @@ button:disabled{opacity:.5;}
 <div class="tip">根据首字母，写下你第一个想到的英文单词</div>
 <div id="letter">n</div>
 <input id="answer" placeholder="输入你的单词" autocomplete="off" autocapitalize="off" spellcheck="false">
-<div>
-<button id="btnCheck" onclick="check()">提交</button>
-<button id="btnNext" onclick="newLetter()">下一个字母</button>
-<button onclick="resetStat()">重置统计</button>
+<div class="btns">
+<button id="btnCheck" onclick="tap(this, check)">提交</button>
+<button id="btnNext" class="ghost" onclick="tap(this, newLetter)">下一个字母</button>
+<button class="ghost small" onclick="tap(this, resetStat)">重置统计</button>
 </div>
 <div id="result"></div>
 <div id="levelTip" class="level"></div>
@@ -52,6 +106,14 @@ var seq = 0, busy = false;
 let countBasic = 0;
 let countMid = 0;
 let countHard = 0;
+
+// 按钮按下反馈
+function tap(btn, fn){
+  btn.classList.remove('flash');
+  void btn.offsetWidth;
+  btn.classList.add('flash');
+  if(typeof fn === 'function') fn();
+}
 
 // 难度判断规则（基于单词长度+词频经验）
 function getWordLevel(word){
