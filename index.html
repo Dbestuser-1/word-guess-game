@@ -207,7 +207,7 @@ var WORDS = {
  u:{b:[["under","在下面"],["unit","单元"],["use","使用"],["uncle","叔叔"]],a:[["ultimate","最终的"],["unanimous","一致同意的"]]},
  v:{b:[["very","很"],["video","视频"],["view","景色"],["voice","声音"]],a:[["versatile","多才多艺的"],["vulnerable","脆弱的"]]},
  w:{b:[["water","水"],["week","星期"],["window","窗户"],["work","工作"]],a:[["withdraw","撤回"],["widespread","广泛的"]]},
- x:{b:[["x-ray","X 光"],["xylophone","木琴"]],a:[["xenon","氙气"],["xerox","复印"]]},
+ x:{b:[["x-ray","X 光"],["xylophone","木琴"],["Xmas","圣诞节"]],a:[["xenon","氙气"],["xerox","复印"]]},
  y:{b:[["year","年"],["yellow","黄色"],["young","年轻的"],["yes","是"]],a:[["yearn","渴望"],["yield","屈服"]]},
  z:{b:[["zero","零"],["zoo","动物园"],["zone","区域"],["zip","拉链"]],a:[["zealous","热心的"],["zenith","顶点"]]}
 };
@@ -355,6 +355,9 @@ function hint(){
     html += '<div class="hintItem"><b>' + list[i].w + '</b><span class="cn">' + list[i].cn +
       '</span>' + (list[i].adv ? '<i class="lvTag">进阶</i>' : '') + '</div>';
   }
+  if(list.length < 5){
+    html += '<div class="hintTip" style="margin-top:10px">这个词头能用的词本来就少，实在想不出就点「下一个字母」换掉</div>';
+  }
   res.className = '';
   res.innerHTML = html;
   autoHide(res, 0);
@@ -395,8 +398,16 @@ function holdAll(res, levelDom, totalDom){
 
 function newLetter(){
   document.querySelectorAll('button').forEach(function(b){ b.classList.remove('selected','pressed'); });
+  // 冷门字母（可用的词太少）降低出现概率，权重越小越难抽到
+  var WEIGHT = {x:1, q:2, z:2, j:3, k:3, v:3};
   var letters = 'abcdefghijklmnopqrstuvwxyz';
-  document.getElementById('letter').textContent = letters.charAt(Math.floor(Math.random() * 26));
+  var pool = [];
+  for(var i = 0; i < letters.length; i++){
+    var ch = letters.charAt(i);
+    var w = WEIGHT[ch] || 5;
+    for(var k = 0; k < w; k++) pool.push(ch);
+  }
+  document.getElementById('letter').textContent = pool[Math.floor(Math.random() * pool.length)];
   var res = document.getElementById('result');
   res.className = '';
   clearTip(res);
