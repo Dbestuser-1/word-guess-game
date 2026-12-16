@@ -570,6 +570,15 @@ function typoPatterns(word){
   }
   return out;
 }
+// a 的字母是不是按顺序都出现在 b 里（少打了字母的判断依据）
+function isSubseq(a, b){
+  var i = 0, j = 0;
+  while(i < a.length && j < b.length){
+    if(a.charAt(i) === b.charAt(j)) i++;
+    j++;
+  }
+  return i === a.length;
+}
 async function typoSuggest(word){
   var ps = typoPatterns(word).slice(0, 16);
   if(!ps.length) return [];
@@ -594,8 +603,11 @@ async function typoSuggest(word){
   });
   var cands = Object.keys(bag).map(function(w){
     return {w: w, f: bag[w], d: lev(word, w), h: sameHead(word, w)};
-  }).filter(function(x){ return x.d <= 2; })
-    .sort(function(a, b){ return a.d - b.d || b.f - a.f || b.h - a.h; });
+  }).filter(function(x){
+    if(x.d <= 2) return true;
+    // 少打了一两个字母的情况：extence 和 existence 就属于这类（原词是候选词的子序列）
+    return x.w.length - word.length <= 3 && isSubseq(word, x.w);
+  }).sort(function(a, b){ return a.d - b.d || b.f - a.f || b.h - a.h; });
   var out = [];
   for(var i = 0; i < cands.length && out.length < 3; i++){
     var cn = await zhFor(cands[i].w);
