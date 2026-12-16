@@ -161,6 +161,7 @@ function resetStat(){
     countBasic = 0;
     countMid = 0;
     countHard = 0;
+    usedWords.clear();
     document.getElementById('totalEval').textContent = "";
 }
 
@@ -222,6 +223,39 @@ function refHint(letter){
   d.b.slice(0, 3).forEach(function(p){ out.push({w: p[0], cn: p[1], adv: false}); });
   d.a.slice(0, 2).forEach(function(p){ out.push({w: p[0], cn: p[1], adv: true}); });
   return out;
+}
+
+// 内置词表里查中文
+function curatedCn(word){
+  var d = WORDS[word.charAt(0)];
+  if(!d) return '';
+  var all = d.b.concat(d.a);
+  for(var i = 0; i < all.length; i++){
+    if(all[i][0].toLowerCase() === word) return all[i][1];
+  }
+  return '';
+}
+
+// 有道没收录时，用翻译接口兜个中文
+function cleanTrans(t){
+  t = String(t || '').trim();
+  if(!t) return '';
+  t = t.replace(/^[a-zA-Z]{1,4}\.\s*/, '');
+  var parts = t.split(/[,，、;；]/).map(function(x){ return x.trim(); }).filter(Boolean);
+  var out = [];
+  for(var i = 0; i < parts.length && out.length < 3; i++){
+    var p = parts[i];
+    if(p.length > 10) continue;
+    if(out.indexOf(p) === -1) out.push(p);
+  }
+  return out.join(' · ');
+}
+async function fetchTrans(word){
+  try{
+    var r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(word) + '&langpair=en%7Czh-CN');
+    var j = await r.json();
+    return cleanTrans(j && j.responseData && j.responseData.translatedText);
+  }catch(e){ return ''; }
 }
 
 // 同一词性下只留意思真的不同的义项
@@ -361,7 +395,6 @@ function holdAll(res, levelDom, totalDom){
 
 function newLetter(){
   document.querySelectorAll('button').forEach(function(b){ b.classList.remove('selected','pressed'); });
-  usedWords.clear();
   var letters = 'abcdefghijklmnopqrstuvwxyz';
   document.getElementById('letter').textContent = letters.charAt(Math.floor(Math.random() * 26));
   var res = document.getElementById('result');
@@ -442,7 +475,11 @@ async function check(){
         else if(lv.tag === "中级词汇") countMid++;
         else countHard++;
         res.className = 'right';
-        res.innerHTML = '✅ 正确！<b>' + word + '</b><div class="small">（有效单词，暂无中文释义）</div>';
+        var zh = curatedCn(word);
+        if(!zh) zh = await fetchTrans(word);
+        res.innerHTML = '✅ 正确！<b>' + word + '</b>' +
+          (zh ? '<div class="defRow"><span class="mean">' + zh + '</span></div>'
+              : '<div class="small">（有效单词，暂无中文释义）</div>');
         levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
         totalDom.textContent = getTotalEstimate();
         holdAll(res, levelDom, totalDom);
