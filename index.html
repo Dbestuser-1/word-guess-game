@@ -483,6 +483,26 @@ async function onlinePicks(letter){
   return {easy: cand.slice(0, 8), adv: cand.slice(8, 60)};
 }
 
+// 查词频（Datamuse 的 f: 数值越大越常用），用来判断是不是生僻到没意义
+var freqCache = {};
+async function wordFreq(w){
+  w = w.toLowerCase();
+  if(freqCache[w] !== undefined) return freqCache[w];
+  try{
+    var r = await fetch('https://api.datamuse.com/words?sp=' + encodeURIComponent(w) + '&md=f&max=5');
+    if(!r.ok) return null;
+    var arr = await r.json();
+    for(var i = 0; i < arr.length; i++){
+      if(String(arr[i].word || '').toLowerCase() === w){
+        freqCache[w] = fscore(arr[i]);
+        return freqCache[w];
+      }
+    }
+    freqCache[w] = null;
+    return null;
+  }catch(e){ return null; }
+}
+
 async function zhFor(w){
   var cn = curatedCn(w);
   if(cn) return cn;
@@ -762,6 +782,18 @@ async function check(){
       var r = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word));
       real = r.ok;
     }catch(err){ real = false; }
+
+    // 生僻词拦截：查得到但日常几乎用不到（如 oppo 这种小词），不算这题
+    if(hitEntry || real){
+      var fq = await wordFreq(word);
+      if(fq !== null && fq < 0.1){
+        usedWords.delete(word);
+        res.className = 'wrong';
+        res.innerHTML = '🤏 “' + word + '” 太生僻了，日常基本用不到，换个常见的吧';
+        autoHide(res, KEEP_MS);
+        return;
+      }
+    }
 
     if(hitEntry){
       const lv = getWordLevel(word);
