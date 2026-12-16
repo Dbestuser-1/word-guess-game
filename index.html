@@ -182,46 +182,51 @@ function jsonp(url){
   });
 }
 
-// 每个字母：b=基础词，a=进阶词
+// 每个字母：b=基础词，a=进阶词，c=备用词（前面的被用过时补位）
 var WORDS = {
- a:{b:[["apple","苹果"],["animal","动物"],["answer","回答"],["arm","手臂"]],a:[["alleviate","减轻"],["ambition","雄心"]]},
- b:{b:[["book","书"],["bird","鸟"],["blue","蓝色"],["bread","面包"]],a:[["barrier","障碍"],["boundary","边界"]]},
- c:{b:[["cat","猫"],["city","城市"],["clean","干净的"],["coffee","咖啡"]],a:[["compensate","补偿"],["contribute","贡献"]]},
- d:{b:[["dog","狗"],["door","门"],["dream","梦"],["drink","喝"]],a:[["deliberate","故意的"],["diminish","减少"]]},
- e:{b:[["eat","吃"],["egg","蛋"],["easy","容易的"],["earth","地球"]],a:[["eliminate","消除"],["enhance","提高"]]},
- f:{b:[["fish","鱼"],["food","食物"],["friend","朋友"],["flower","花"]],a:[["facilitate","促进"],["fragile","脆弱的"]]},
- g:{b:[["game","游戏"],["girl","女孩"],["green","绿色"],["gift","礼物"]],a:[["genuine","真正的"],["gratitude","感激"]]},
- h:{b:[["hand","手"],["happy","快乐的"],["house","房子"],["horse","马"]],a:[["hesitate","犹豫"],["hierarchy","等级制度"]]},
- i:{b:[["ice","冰"],["idea","想法"],["insect","昆虫"],["island","岛"]],a:[["inevitable","不可避免的"],["inherit","继承"]]},
- j:{b:[["job","工作"],["jump","跳"],["juice","果汁"],["joke","玩笑"]],a:[["justify","证明合理"],["jeopardize","危害"]]},
- k:{b:[["key","钥匙"],["king","国王"],["kind","善良的"],["knife","刀"]],a:[["keen","敏锐的"],["knowledgeable","博学的"]]},
- l:{b:[["lake","湖"],["lamp","灯"],["learn","学习"],["light","光"]],a:[["legitimate","合法的"],["liability","责任"]]},
- m:{b:[["milk","牛奶"],["moon","月亮"],["music","音乐"],["money","钱"]],a:[["manipulate","操纵"],["meticulous","细致的"]]},
- n:{b:[["name","名字"],["near","附近"],["night","夜晚"],["nose","鼻子"]],a:[["negotiate","谈判"],["notorious","臭名昭著的"]]},
- o:{b:[["open","打开"],["orange","橙子"],["ocean","海洋"],["old","老的"]],a:[["obstacle","障碍"],["optimistic","乐观的"]]},
- p:{b:[["paper","纸"],["park","公园"],["people","人们"],["phone","电话"]],a:[["perceive","察觉"],["persistent","坚持不懈的"]]},
- q:{b:[["question","问题"],["quick","快的"],["quiet","安静的"],["queen","女王"]],a:[["quantify","量化"],["questionable","可疑的"]]},
- r:{b:[["rain","雨"],["read","读"],["red","红色"],["river","河"]],a:[["reluctant","不情愿的"],["reveal","揭示"]]},
- s:{b:[["school","学校"],["sea","海"],["snow","雪"],["story","故事"]],a:[["subtle","微妙的"],["sustain","维持"]]},
- t:{b:[["table","桌子"],["tea","茶"],["time","时间"],["tree","树"]],a:[["tolerate","容忍"],["tremendous","巨大的"]]},
- u:{b:[["under","在下面"],["unit","单元"],["use","使用"],["uncle","叔叔"]],a:[["ultimate","最终的"],["unanimous","一致同意的"]]},
- v:{b:[["very","很"],["video","视频"],["view","景色"],["voice","声音"]],a:[["versatile","多才多艺的"],["vulnerable","脆弱的"]]},
- w:{b:[["water","水"],["week","星期"],["window","窗户"],["work","工作"]],a:[["withdraw","撤回"],["widespread","广泛的"]]},
- x:{b:[["x-ray","X 光"],["xylophone","木琴"],["Xmas","圣诞节"]],a:[["xenon","氙气"],["xerox","复印"]]},
- y:{b:[["year","年"],["yellow","黄色"],["young","年轻的"],["yes","是"]],a:[["yearn","渴望"],["yield","屈服"]]},
- z:{b:[["zero","零"],["zoo","动物园"],["zone","区域"],["zip","拉链"]],a:[["zealous","热心的"],["zenith","顶点"]]}
+ a:{b:[["apple","苹果"],["animal","动物"],["answer","回答"],["arm","手臂"]],a:[["alleviate","减轻"],["ambition","雄心"]],c:[["arrow","箭"],["absorb","吸收"]]},
+ b:{b:[["book","书"],["bird","鸟"],["blue","蓝色"],["bread","面包"]],a:[["barrier","障碍"],["boundary","边界"]],c:[["basket","篮子"],["branch","树枝"]]},
+ c:{b:[["cat","猫"],["city","城市"],["clean","干净的"],["coffee","咖啡"]],a:[["compensate","补偿"],["contribute","贡献"]],c:[["candle","蜡烛"],["cloud","云"]]},
+ d:{b:[["dog","狗"],["door","门"],["dream","梦"],["drink","喝"]],a:[["deliberate","故意的"],["diminish","减少"]],c:[["dust","灰尘"],["doctor","医生"]]},
+ e:{b:[["eat","吃"],["egg","蛋"],["easy","容易的"],["earth","地球"]],a:[["eliminate","消除"],["enhance","提高"]],c:[["eagle","老鹰"],["eight","八"]]},
+ f:{b:[["fish","鱼"],["food","食物"],["friend","朋友"],["flower","花"]],a:[["facilitate","促进"],["fragile","脆弱的"]],c:[["forest","森林"],["future","未来"]]},
+ g:{b:[["game","游戏"],["girl","女孩"],["green","绿色"],["gift","礼物"]],a:[["genuine","真正的"],["gratitude","感激"]],c:[["garden","花园"],["gold","金子"]]},
+ h:{b:[["hand","手"],["happy","快乐的"],["house","房子"],["horse","马"]],a:[["hesitate","犹豫"],["hierarchy","等级制度"]],c:[["health","健康"],["honey","蜂蜜"]]},
+ i:{b:[["ice","冰"],["idea","想法"],["insect","昆虫"],["island","岛"]],a:[["inevitable","不可避免的"],["inherit","继承"]],c:[["ink","墨水"],["invite","邀请"]]},
+ j:{b:[["job","工作"],["jump","跳"],["juice","果汁"],["joke","玩笑"]],a:[["justify","证明合理"],["jeopardize","危害"]],c:[["journey","旅程"],["jungle","丛林"]]},
+ k:{b:[["key","钥匙"],["king","国王"],["kind","善良的"],["knife","刀"]],a:[["keen","敏锐的"],["knowledgeable","博学的"]],c:[["kettle","水壶"],["kitten","小猫"]]},
+ l:{b:[["lake","湖"],["lamp","灯"],["learn","学习"],["light","光"]],a:[["legitimate","合法的"],["liability","责任"]],c:[["leaf","叶子"],["library","图书馆"]]},
+ m:{b:[["milk","牛奶"],["moon","月亮"],["music","音乐"],["money","钱"]],a:[["manipulate","操纵"],["meticulous","细致的"]],c:[["mirror","镜子"],["mountain","山"]]},
+ n:{b:[["name","名字"],["near","附近"],["night","夜晚"],["nose","鼻子"]],a:[["negotiate","谈判"],["notorious","臭名昭著的"]],c:[["needle","针"],["novel","小说"]]},
+ o:{b:[["open","打开"],["orange","橙子"],["ocean","海洋"],["old","老的"]],a:[["obstacle","障碍"],["optimistic","乐观的"]],c:[["onion","洋葱"],["oven","烤箱"]]},
+ p:{b:[["paper","纸"],["park","公园"],["people","人们"],["phone","电话"]],a:[["perceive","察觉"],["persistent","坚持不懈的"]],c:[["pencil","铅笔"],["pocket","口袋"]]},
+ q:{b:[["question","问题"],["quick","快的"],["quiet","安静的"],["queen","女王"]],a:[["quantify","量化"],["questionable","可疑的"]],c:[["quarter","四分之一"],["queue","队列"]]},
+ r:{b:[["rain","雨"],["read","读"],["red","红色"],["river","河"]],a:[["reluctant","不情愿的"],["reveal","揭示"]],c:[["rabbit","兔子"],["rocket","火箭"]]},
+ s:{b:[["school","学校"],["sea","海"],["snow","雪"],["story","故事"]],a:[["subtle","微妙的"],["sustain","维持"]],c:[["silver","银色"],["summer","夏天"]]},
+ t:{b:[["table","桌子"],["tea","茶"],["time","时间"],["tree","树"]],a:[["tolerate","容忍"],["tremendous","巨大的"]],c:[["tiger","老虎"],["towel","毛巾"]]},
+ u:{b:[["under","在下面"],["unit","单元"],["use","使用"],["uncle","叔叔"]],a:[["ultimate","最终的"],["unanimous","一致同意的"]],c:[["umbrella","雨伞"],["uniform","制服"]]},
+ v:{b:[["very","很"],["video","视频"],["view","景色"],["voice","声音"]],a:[["versatile","多才多艺的"],["vulnerable","脆弱的"]],c:[["valley","山谷"],["victory","胜利"]]},
+ w:{b:[["water","水"],["week","星期"],["window","窗户"],["work","工作"]],a:[["withdraw","撤回"],["widespread","广泛的"]],c:[["wallet","钱包"],["winter","冬天"]]},
+ x:{b:[["x-ray","X 光"],["xylophone","木琴"],["Xmas","圣诞节"]],a:[["xenon","氙气"],["xerox","复印"]],c:[["X-axis","坐标轴"],["xylitol","木糖醇"]]},
+ y:{b:[["year","年"],["yellow","黄色"],["young","年轻的"],["yes","是"]],a:[["yearn","渴望"],["yield","屈服"]],c:[["yacht","游艇"],["yogurt","酸奶"]]},
+ z:{b:[["zero","零"],["zoo","动物园"],["zone","区域"],["zip","拉链"]],a:[["zealous","热心的"],["zenith","顶点"]],c:[["zebra","斑马"],["zigzag","之字形"]]}
 };
 function refWords(letter, n){
-  var d = WORDS[letter] || {b:[], a:[]};
-  var all = d.b.concat(d.a);
+  var d = WORDS[letter] || {b:[], a:[], c:[]};
+  var all = d.b.concat(d.a, d.c || []).filter(function(p){ return !usedWords.has(p[0].toLowerCase()); });
   return all.slice(0, n || 3).map(function(p){ return {w: p[0], cn: p[1]}; });
 }
-// 提示词：3 个基础 + 2 个进阶
+// 提示词：3 个基础 + 2 个进阶，跳过已经输入过的词
 function refHint(letter){
-  var d = WORDS[letter] || {b:[], a:[]};
+  var d = WORDS[letter] || {b:[], a:[], c:[]};
+  function ok(p){ return !usedWords.has(p[0].toLowerCase()); }
+  var basics = d.b.filter(ok), advs = d.a.filter(ok), extra = (d.c || []).filter(ok);
   var out = [];
-  d.b.slice(0, 3).forEach(function(p){ out.push({w: p[0], cn: p[1], adv: false}); });
-  d.a.slice(0, 2).forEach(function(p){ out.push({w: p[0], cn: p[1], adv: true}); });
+  basics.slice(0, 3).forEach(function(p){ out.push({w: p[0], cn: p[1], adv: false}); });
+  var i = 0;
+  while(out.length < 3 && i < extra.length){ out.push({w: extra[i][0], cn: extra[i][1], adv: false}); i++; }
+  advs.slice(0, 2).forEach(function(p){ out.push({w: p[0], cn: p[1], adv: true}); });
+  while(out.length < 5 && i < extra.length){ out.push({w: extra[i][0], cn: extra[i][1], adv: false}); i++; }
   return out;
 }
 
@@ -350,13 +355,18 @@ function hint(){
   var btn = document.getElementById('btnHint');
   clearTip(res);
   var list = refHint(letter);
-  var html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的单词，挑一个记住：</div>';
-  for(var i = 0; i < list.length; i++){
-    html += '<div class="hintItem"><b>' + list[i].w + '</b><span class="cn">' + list[i].cn +
-      '</span>' + (list[i].adv ? '<i class="lvTag">进阶</i>' : '') + '</div>';
-  }
-  if(list.length < 5){
-    html += '<div class="hintTip" style="margin-top:10px">这个词头能用的词本来就少，实在想不出就点「下一个字母」换掉</div>';
+  var html;
+  if(!list.length){
+    html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的词，你已经全都试过一轮了，点「下一个字母」换掉吧</div>';
+  }else{
+    html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的单词，挑一个记住：</div>';
+    for(var i = 0; i < list.length; i++){
+      html += '<div class="hintItem"><b>' + list[i].w + '</b><span class="cn">' + list[i].cn +
+        '</span>' + (list[i].adv ? '<i class="lvTag">进阶</i>' : '') + '</div>';
+    }
+    if(list.length < 5){
+      html += '<div class="hintTip" style="margin-top:10px">这个词头能用的词本来就少，实在想不出就点「下一个字母」换掉</div>';
+    }
   }
   res.className = '';
   res.innerHTML = html;
