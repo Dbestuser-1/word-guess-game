@@ -64,6 +64,9 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 .right{color:var(--ok);}
 .wrong{color:var(--err);}
 .loading{color:var(--text-sub);}
+.defRow{display:flex;align-items:flex-start;gap:10px;text-align:left;margin:8px auto 0;max-width:460px;font-size:17px;line-height:1.7;}
+.defRow .pos{flex:0 0 42px;color:#0b8fbf;font-weight:700;font-size:14px;letter-spacing:.3px;padding-top:2px;text-transform:lowercase;}
+.defRow .mean{flex:1;color:#2b3038;}
 .small{font-size:16px;color:#5a616b;line-height:1.8;}
 .level{
   margin-top:12px;color:#0c8ec2;font-weight:600;font-size:16px;text-align:center;
@@ -79,6 +82,8 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
   input{font-size:18px;padding:12px 14px;}
   button{font-size:15px;padding:0 18px;}
   #result{font-size:17px;}
+  .defRow{font-size:16px;gap:8px;max-width:88vw;}
+  .defRow .pos{flex:0 0 36px;font-size:13px;}
   .small{font-size:15px;}
   .level{font-size:15px;}
   .totalEval{font-size:16px;}
@@ -167,27 +172,44 @@ function jsonp(url){
   });
 }
 
-// 区分不同词性释义，剔除同义重复
-function cleanDef(text){
-  const parts = text.split(';');
-  const group = {};
-  const posReg = /^([a-zA-Z]+)\./;
-  for(let raw of parts){
+// 把 "adj. 新的；新出现的，崭新的；…" 拆成 {词性, 短义项} 两组结构
+function parseDef(text){
+  var parts = String(text || '').split(';');
+  var order = [], group = {};
+  var posReg = /^([a-zA-Z]+)\./;
+  parts.forEach(function(raw){
     raw = raw.trim();
-    const posMatch = raw.match(posReg);
-    let pos = posMatch ? posMatch[1] : "other";
-    let expl = raw.replace(posReg,"").trim();
-    expl = expl.replace(/<[^>]*>/g, '').replace(/[（(][^)）]*[)）]/g,'').trim();
-    if(!expl) continue;
-    if(!group[pos]) group[pos] = [];
-    group[pos].push(expl);
-  }
-  const final = [];
-  for(let p in group){
-    if(final.length >=3) break;
-    final.push(group[p][0]);
-  }
-  return final;
+    if(!raw) return;
+    var m = raw.match(posReg);
+    var pos = m ? m[1].toLowerCase() : '';
+    var body = raw.replace(posReg, '').replace(/<[^>]*>/g, '').replace(/[（(][^)）]*[)）]/g, '').trim();
+    if(!body) return;
+    var key = pos || '_';
+    if(!group[key]){ group[key] = []; order.push(key); }
+    body.split(/[，,、;；]/).forEach(function(it){
+      it = it.trim();
+      if(!it) return;
+      if(group[key].indexOf(it) === -1) group[key].push(it);
+    });
+  });
+  var out = [];
+  order.forEach(function(k){
+    var list = group[k];
+    var short = list.filter(function(x){ return x.length <= 10; });
+    if(!short.length) short = [list[0].slice(0, 10)];
+    out.push({pos: k === '_' ? '' : k + '.', means: short.slice(0, 3)});
+  });
+  return out.slice(0, 2);
+}
+
+function defsToHtml(parsed){
+  if(!parsed.length) return '<div class="defRow"><span class="mean">暂无中文释义</span></div>';
+  return parsed.map(function(g){
+    return '<div class="defRow">' +
+      (g.pos ? '<span class="pos">' + g.pos + '</span>' : '') +
+      '<span class="mean">' + g.means.join(' · ') + '</span>' +
+    '</div>';
+  }).join('');
 }
 
 async function fetchEntries(word){
@@ -202,8 +224,9 @@ function pickRefs(entries, letter, count){
     var e = entries[i];
     if(!e || !e.entry) continue;
     if(e.entry.toLowerCase().charAt(0) !== letter) continue;
-    var cn = cleanDef(e.explain);
-    out.push({w: e.entry, cn: cn.length ? cn.slice(0, 2).join('、') : '暂无释义'});
+    var parsed = parseDef(e.explain);
+    var cn = parsed.length ? parsed[0].means.slice(0, 2).join('、') : '暂无释义';
+    out.push({w: e.entry, cn: cn});
   }
   return out;
 }
@@ -309,13 +332,8 @@ async function check(){
       else if(lv.tag === "中级词汇") countMid++;
       else countHard++;
 
-      var cns = cleanDef(hitEntry.explain).slice(0, 3);
       res.className = 'right';
-      let lines = '';
-      for(var j = 0; j < cns.length; j++){
-        lines += '<div>' + (j + 1) + '. ' + cns[j] + '</div>';
-      }
-      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + lines;
+      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + defsToHtml(parseDef(hitEntry.explain));
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
       totalDom.textContent = getTotalEstimate();
       holdAll(res, levelDom, totalDom);
