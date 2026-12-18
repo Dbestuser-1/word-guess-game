@@ -833,6 +833,12 @@ async function check(){
         holdAll(res, levelDom, totalDom);
       }else{
         res.className = 'wrong';
+        // 全大写（VIP、CEO）或有数字的，基本都是缩写/代号，不是普通单词：别拿拼写纠错瞎猜
+        if(/^[A-Z]{2,}$/.test(raw) || /\d/.test(raw)){
+          res.innerHTML = '⚠️ <b>' + raw + '</b> 是缩写/代号，不算普通英文单词，换个完整单词吧' + await refBlock(letter);
+          holdAll(res, levelDom, totalDom);
+          return;
+        }
         var guess = await typoSuggest(word);
         var guessHtml = guess.length
           ? '<div class="small">🤔 猜你想输的是：</div>' + guess.map(function(g){
