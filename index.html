@@ -517,6 +517,13 @@ async function zhFor(w){
       }
     }
   }catch(err){}
+  // 有道没命中（或词条大小写对不上）时再问一次 iciba，别让纠错候选因为取不到中文被丢掉
+  try{
+    var ic = await fetchIciBa(w);
+    if(ic && ic.length && ic[0].means && ic[0].means.length){
+      return ic[0].means.slice(0, 2).join('·');
+    }
+  }catch(err){}
   return '';
 }
 
@@ -601,18 +608,22 @@ async function typoSuggest(word){
       bag[w] = f;
     });
   });
+  // 相邻两个字母打颠倒（lable / label）是最常见的错法，这类优先推
+  var swaps = {};
+  for(var si = 0; si + 1 < word.length; si++){
+    swaps[word.slice(0, si) + word.charAt(si+1) + word.charAt(si) + word.slice(si + 2)] = 1;
+  }
   var cands = Object.keys(bag).map(function(w){
-    return {w: w, f: bag[w], d: lev(word, w), h: sameHead(word, w)};
+    return {w: w, f: bag[w], d: lev(word, w), h: sameHead(word, w), t: swaps[w] ? 1 : 0};
   }).filter(function(x){
     if(x.d <= 2) return true;
     // 少打了一两个字母的情况：extence 和 existence 就属于这类（原词是候选词的子序列）
     return x.w.length - word.length <= 3 && isSubseq(word, x.w);
-  }).sort(function(a, b){ return a.d - b.d || b.f - a.f || b.h - a.h; });
+  }).sort(function(a, b){ return b.t - a.t || a.d - b.d || b.f - a.f || b.h - a.h; });
   var out = [];
   for(var i = 0; i < cands.length && out.length < 3; i++){
     var cn = await zhFor(cands[i].w);
-    if(!cn) continue;
-    out.push({w: cands[i].w, cn: cn});
+    out.push({w: cands[i].w, cn: cn || ''});
   }
   return out;
 }
@@ -842,7 +853,7 @@ async function check(){
         var guess = await typoSuggest(word);
         var guessHtml = guess.length
           ? '<div class="small">🤔 猜你想输的是：</div>' + guess.map(function(g){
-              return '<div class="small">' + g.w + '（' + g.cn + '）</div>';
+              return '<div class="small">' + g.w + (g.cn ? '（' + g.cn + '）' : '') + '</div>';
             }).join('')
           : '';
         res.innerHTML = '⚠️ ' + word + ' 不是有效的英文单词' + guessHtml + await refBlock(letter);
