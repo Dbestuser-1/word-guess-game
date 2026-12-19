@@ -82,8 +82,9 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 }
 .level:empty{display:none;}
 .totalEval{margin-top:12px;color:var(--text);font-weight:600;font-size:17px;text-align:center;}
-#btnSound{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:20;min-height:38px;padding:0 14px;font-size:14px;border-radius:19px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
-#btnSound.off{color:#9aa1ab;border-color:var(--line);background:#f7f8fa;}
+#btnSound{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:20;width:40px;height:40px;min-height:0;padding:0;border:none;border-radius:50%;background:transparent;box-shadow:none;font-size:22px;line-height:1;color:#1a1a1a;}
+#btnSound:hover,#btnSound:active,#btnSound.pressed,#btnSound.selected{background:rgba(0,0,0,.05);border:none;color:#1a1a1a;box-shadow:none;}
+#btnSound.off::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:2.5px;background:#f04438;border-radius:2px;transform:translate(-50%,-50%) rotate(-45deg);}
 @media (max-width:430px){
   h1{font-size:28px;}
   .tip{font-size:14px;}
@@ -101,7 +102,7 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 </style>
 </head>
 <body>
-<button id="btnSound" onclick="toggleSound(this)">🔊 发音：开</button>
+<button id="btnSound" onclick="toggleSound(this)" aria-label="发音开关">🔊</button>
 <h1>突击检查</h1>
 <div class="tip">根据首字母，写下你第一个想到的英文单词</div>
 <div id="letter">n</div>
@@ -791,7 +792,8 @@ try{ soundOn = localStorage.getItem('wg_sound') !== '0'; }catch(e){}
 function renderSoundBtn(){
   var b = document.getElementById('btnSound');
   if(!b) return;
-  b.textContent = soundOn ? '🔊 发音：开' : '🔇 发音：关';
+  b.textContent = '🔊';
+  b.title = soundOn ? '发音：开' : '发音：关';
   if(soundOn) b.classList.remove('off'); else b.classList.add('off');
 }
 function toggleSound(){
