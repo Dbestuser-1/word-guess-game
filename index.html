@@ -35,7 +35,16 @@ input{
 }
 input::placeholder{color:#b8bec8;}
 input:focus{border-color:var(--qq-blue);box-shadow:0 0 0 3px rgba(18,183,245,.15);}
-.btns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:8px;}
+.btns{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:14px;}
+.btns button{min-width:96px;}
+/* 次级工具（生词本/中译英/重置统计）：弱化为底部灰色小字，不抢主操作 */
+#subBtns{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 0;margin-top:30px;padding-top:12px;border-top:1px solid var(--line);width:100%;max-width:420px;}
+#subBtns button{min-height:36px;padding:0 12px;font-size:13px;font-weight:500;color:#9aa1ab;background:transparent;border:none;border-radius:8px;}
+@media (hover:hover) and (pointer:fine){
+  #subBtns button:hover{background:var(--bg-soft);border:none;color:#5a616b;}
+}
+#subBtns button:active,#subBtns button.pressed,#subBtns button.selected{background:#eceff3;border:none;color:#1a1a1a;box-shadow:none;}
+#subBtns .sep{color:#dfe3e8;font-size:12px;line-height:1;user-select:none;pointer-events:none;}
 button{
   min-height:46px;padding:0 22px;margin:0;
   font-size:16px;font-weight:600;font-family:inherit;line-height:1;
@@ -121,13 +130,17 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 <button id="btnCheck" onclick="tap(this, submit)">提交</button>
 <button id="btnHint" onclick="tap(this, hint)">想不出来</button>
 <button id="btnNext" onclick="tap(this, nextQ)">下一个字母</button>
-<button onclick="tap(this, resetStat)">重置统计</button>
-<button id="btnVocab" onclick="tap(this, showVocab)">生词本</button>
-<button id="btnMode" onclick="tap(this, toggleMode)">中译英</button>
 </div>
 <div id="result"></div>
 <div id="levelTip" class="level"></div>
 <div id="totalEval" class="totalEval"></div>
+<div id="subBtns">
+<button id="btnVocab" onclick="tap(this, showVocab)">生词本</button>
+<span class="sep">·</span>
+<button id="btnMode" onclick="tap(this, toggleMode)">中译英</button>
+<span class="sep">·</span>
+<button onclick="tap(this, resetStat)">重置统计</button>
+</div>
 
 <script>
 var API = 'https://dict.youdao.com/suggest?num=10&ver=3.0&doctype=json&le=en&q=';
@@ -804,15 +817,16 @@ async function hint(){
   if(mode === 'cn'){
     if(!cnWord) return;
     var res0 = document.getElementById('result');
-    var answer = cnWord.w;
+    var cur0 = cnWord;
+    var answer = cur0.w;
     clearTip(res0);
     speak(answer);
     lastPhon = phonCache[answer] || '';
-    var means0 = String(cnWord.cn).split(/[·、,，;；\/]+/).map(function(x){ return x.trim(); }).filter(Boolean).slice(0, 4);
+    var means0 = String(cur0.cn).split(/[·、,，;；\/]+/).map(function(x){ return x.trim(); }).filter(Boolean).slice(0, 4);
     res0.className = '';
     res0.innerHTML = '💡 答案：' + wordHtml(answer) +
-      '<div class="defRow"><span class="mean">' + meanHtml(means0.length ? means0 : [cnWord.cn]) + '</span></div>';
-    addVocab(answer, cnWord.cn, lastPhon, 'learn');
+      '<div class="defRow"><span class="mean">' + meanHtml(means0.length ? means0 : [cur0.cn]) + '</span></div>';
+    addVocab(answer, cur0.cn, lastPhon, 'learn');
     cnUsed[answer] = 1;
     holdAll(res0, document.getElementById('levelTip'), document.getElementById('totalEval'));
     return;
@@ -1071,7 +1085,8 @@ async function checkCn(){
   levelDom.textContent = '';
   if(!raw){ res.className = 'wrong'; res.innerHTML = '还没写呢'; autoHide(res, KEEP_MS); return; }
   var word = raw.toLowerCase();
-  var ans = cnWord.w;
+  var cur = cnWord;
+  var ans = cur.w;
   busy = true;
   clearTip(res);
   try{
@@ -1083,10 +1098,11 @@ async function checkCn(){
       res.className = 'right';
       speak(ans);
       lastPhon = await ensurePhon(ans);
-      var means = String(cnWord.cn).split(/[·、,，;；\/]+/).map(function(x){ return x.trim(); }).filter(Boolean).slice(0, 4);
-      var defHtml = '<div class="defRow"><span class="mean">' + meanHtml(means.length ? means : [cnWord.cn]) + '</span></div>';
+      if(mode !== 'cn' || cnWord !== cur) return;
+      var means = String(cur.cn).split(/[·、,，;；\/]+/).map(function(x){ return x.trim(); }).filter(Boolean).slice(0, 4);
+      var defHtml = '<div class="defRow"><span class="mean">' + meanHtml(means.length ? means : [cur.cn]) + '</span></div>';
       res.innerHTML = '✅ 正确！' + wordHtml(ans) + defHtml;
-      addVocab(ans, cnWord.cn, lastPhon, 'ok');
+      addVocab(ans, cur.cn, lastPhon, 'ok');
       saveStats();
       finishInput();
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
