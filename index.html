@@ -993,24 +993,36 @@ function holdAll(res, levelDom, totalDom){
   autoHide(totalDom, 0);
 }
 
-function newLetter(){
-  vocabOpen = false;
-  onlySelected(null);
-  // 冷门字母（可用的词太少）降低出现概率，权重越小越难抽到
+// 冷门字母（可用的词太少）降低出现概率，权重越小越难抽到；exclude 保证换字母时不会抽到同一个
+function pickLetter(exclude){
   var WEIGHT = {x:1, q:2, z:2, j:3, k:3, v:3};
   var letters = 'abcdefghijklmnopqrstuvwxyz';
   var pool = [];
   for(var i = 0; i < letters.length; i++){
     var ch = letters.charAt(i);
+    if(ch === exclude) continue;
     var w = WEIGHT[ch] || 5;
     for(var k = 0; k < w; k++) pool.push(ch);
   }
-  document.getElementById('letter').textContent = pool[Math.floor(Math.random() * pool.length)];
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function newLetter(){
+  vocabOpen = false;
+  onlySelected(null);
+  document.getElementById('letter').textContent = pickLetter(document.getElementById('letter').textContent);
   var res = document.getElementById('result');
   res.className = '';
   clearTip(res);
   clearTip(document.getElementById('levelTip'));
   clearTip(document.getElementById('totalEval'));
+  document.getElementById('answer').value = '';
+  focusInput();
+}
+// 答对后自动换成另一个字母开始下一题：保留这次的释义/评估在屏幕上，输入框清空
+function advanceLetter(){
+  var letterEl = document.getElementById('letter');
+  letterEl.textContent = pickLetter(letterEl.textContent);
+  onlySelected(null);
   document.getElementById('answer').value = '';
   focusInput();
 }
@@ -1390,6 +1402,7 @@ async function check(){
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
       totalDom.textContent = getTotalEstimate();
       holdAll(res, levelDom, totalDom);
+      advanceLetter();
     }else{
       if(real){
         const lv = getWordLevel(word);
@@ -1404,6 +1417,7 @@ async function check(){
         levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
         totalDom.textContent = getTotalEstimate();
         holdAll(res, levelDom, totalDom);
+        advanceLetter();
       }else{
         res.className = 'wrong';
         // 全大写（VIP、CEO）、有数字、或有道只给出 abbr 词条的（小写 vip 也算），都是缩写/代号：别拿拼写纠错瞎猜
