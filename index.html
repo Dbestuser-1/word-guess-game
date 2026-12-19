@@ -765,15 +765,21 @@ function newLetter(){
   document.getElementById('answer').focus();
 }
 
-// ---- 发音：答对后把单词读一遍，帮记忆 ----
+// ---- 发音：答对后把单词读两遍（美音，两遍之间停半秒），帮记忆 ----
 var lastVoice = null;
-function ttsSpeak(w){
+var READ_TIMES = 2;   // 读几遍：2 遍最好记，想改就改这个数
+function ttsSpeak(w, times){
   try{
     if(!window.speechSynthesis) return;
     window.speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(w);
-    u.lang = 'en-US'; u.rate = 0.9;
-    window.speechSynthesis.speak(u);
+    var n = times || READ_TIMES;
+    function go(){
+      var u = new SpeechSynthesisUtterance(w);
+      u.lang = 'en-US'; u.rate = 0.9;
+      u.onend = function(){ n--; if(n > 0) setTimeout(go, 500); };
+      window.speechSynthesis.speak(u);
+    }
+    go();
   }catch(e){}
 }
 function speak(w){
@@ -781,8 +787,19 @@ function speak(w){
   try{
     var a = new Audio('https://dict.youdao.com/dictvoice?audio=' + encodeURIComponent(w) + '&type=2');
     lastVoice = a;
+    var played = 0;
+    a.addEventListener('ended', function(){
+      if(lastVoice !== a) return;
+      played++;
+      if(played < READ_TIMES){
+        setTimeout(function(){
+          if(lastVoice !== a) return;
+          try{ a.currentTime = 0; var pr2 = a.play(); if(pr2 && pr2.catch) pr2.catch(function(){}); }catch(e){}
+        }, 500);
+      }
+    });
     var pr = a.play();
-    if(pr && pr.catch) pr.catch(function(){ ttsSpeak(w); });
+    if(pr && pr.catch) pr.catch(function(){ ttsSpeak(w, READ_TIMES); });
   }catch(e){ ttsSpeak(w); }
 }
 
