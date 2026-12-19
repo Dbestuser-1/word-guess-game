@@ -82,6 +82,7 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 }
 .level:empty{display:none;}
 .totalEval{margin-top:12px;color:var(--text);font-weight:600;font-size:17px;text-align:center;}
+#btnSound{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:20;min-height:38px;padding:0 14px;font-size:14px;border-radius:19px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
 #btnSound.off{color:#9aa1ab;border-color:var(--line);background:#f7f8fa;}
 @media (max-width:430px){
   h1{font-size:28px;}
@@ -100,6 +101,7 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 </style>
 </head>
 <body>
+<button id="btnSound" onclick="toggleSound(this)">🔊 发音：开</button>
 <h1>突击检查</h1>
 <div class="tip">根据首字母，写下你第一个想到的英文单词</div>
 <div id="letter">n</div>
@@ -109,7 +111,6 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 <button id="btnHint" onclick="tap(this, hint)">想不出来</button>
 <button id="btnNext" onclick="tap(this, newLetter)">下一个字母</button>
 <button onclick="tap(this, resetStat)">重置统计</button>
-<button id="btnSound" onclick="toggleSound(this)">🔊 发音：开</button>
 </div>
 <div id="result"></div>
 <div id="levelTip" class="level"></div>
