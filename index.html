@@ -243,6 +243,22 @@ function addVocab(w, cn, phon, st){
   saveVocab();
   updateVocabBtn();
 }
+// 答对的词说明本来就认识，不进生词本；只把原本在生词本里的词升级为「已掌握」
+function markKnown(w, cn, phon){
+  w = String(w || '').toLowerCase();
+  for(var i = 0; i < vocab.length; i++){
+    if(vocab[i].w === w){
+      if(cn) vocab[i].cn = cn;
+      if(phon) vocab[i].phon = phon;
+      vocab[i].st = 'ok';
+      vocab[i].t = Date.now();
+      saveVocab();
+      updateVocabBtn();
+      return true;
+    }
+  }
+  return false;
+}
 var vocabOpen = false;
 function closeVocab(){
   vocabOpen = false;
@@ -263,7 +279,7 @@ function showVocab(force){
   if(!vocab.length){
     vocabOpen = true;
     res.className = '';
-    res.innerHTML = '<div class="hintTip">📒 生词本还是空的：答对的词和「想不出来」给出的词会自动收进来</div>';
+    res.innerHTML = '<div class="hintTip">📒 生词本还是空的：答错和「想不出来」给出的词会自动收进来（答对的词说明你本来就认识，不会进来）</div>';
     autoHide(res, 0);
     return;
   }
@@ -1250,7 +1266,7 @@ async function checkCn(){
       if(mode !== 'cn' || cnWord !== cur) return;
       res.innerHTML = '✅ 正确！' + wordHtml(ans) +
         (synHit && word !== ans ? '<div class="small">👍 你写的 “' + word + '” 也是这个意思，也算对（参考答案：' + ans + '）</div>' : '') + defHtml;
-      addVocab(ans, cur.cn, lastPhon, 'ok');
+      markKnown(ans, cur.cn, lastPhon);
       saveStats();
       finishInput();
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
@@ -1368,7 +1384,7 @@ async function check(){
       speak(hitEntry.entry);
       var defHtml = await defBlock(word, hitEntry);
       res.innerHTML = '✅ 正确！' + wordHtml(hitEntry.entry) + defHtml;
-      addVocab(word, lastDefCn, lastPhon, 'ok');
+      markKnown(word, lastDefCn, lastPhon);
       saveStats();
       finishInput();
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
@@ -1382,7 +1398,7 @@ async function check(){
         speak(word);
         var defHtml2 = await defBlock(word, null);
         res.innerHTML = '✅ 正确！' + wordHtml(word) + defHtml2;
-        addVocab(word, lastDefCn, lastPhon, 'ok');
+        markKnown(word, lastDefCn, lastPhon);
         saveStats();
         finishInput();
         levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
