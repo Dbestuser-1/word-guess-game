@@ -82,6 +82,7 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 }
 .level:empty{display:none;}
 .totalEval{margin-top:12px;color:var(--text);font-weight:600;font-size:17px;text-align:center;}
+#btnSound.off{color:#9aa1ab;border-color:var(--line);background:#f7f8fa;}
 @media (max-width:430px){
   h1{font-size:28px;}
   .tip{font-size:14px;}
@@ -108,6 +109,7 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 <button id="btnHint" onclick="tap(this, hint)">想不出来</button>
 <button id="btnNext" onclick="tap(this, newLetter)">下一个字母</button>
 <button onclick="tap(this, resetStat)">重置统计</button>
+<button id="btnSound" onclick="toggleSound(this)">🔊 发音：开</button>
 </div>
 <div id="result"></div>
 <div id="levelTip" class="level"></div>
@@ -783,7 +785,26 @@ function ttsSpeak(w, times){
     go();
   }catch(e){}
 }
+var soundOn = true;
+try{ soundOn = localStorage.getItem('wg_sound') !== '0'; }catch(e){}
+function renderSoundBtn(){
+  var b = document.getElementById('btnSound');
+  if(!b) return;
+  b.textContent = soundOn ? '🔊 发音：开' : '🔇 发音：关';
+  if(soundOn) b.classList.remove('off'); else b.classList.add('off');
+}
+function toggleSound(){
+  soundOn = !soundOn;
+  try{ localStorage.setItem('wg_sound', soundOn ? '1' : '0'); }catch(e){}
+  if(!soundOn){
+    voiceToken++;
+    try{ if(curAudio){ curAudio.pause(); curAudio = null; } }catch(e){}
+    try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
+  }
+  renderSoundBtn();
+}
 function speak(w){
+  if(!soundOn) return;
   voiceToken++;
   var my = voiceToken;
   try{ if(curAudio){ curAudio.pause(); curAudio = null; } }catch(e){}
@@ -928,6 +949,7 @@ async function check(){
 document.getElementById('answer').addEventListener('keydown', function(e){
   if(e.key === 'Enter') check();
 });
+renderSoundBtn();
 </script>
 </body>
 </html>
