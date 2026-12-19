@@ -82,6 +82,14 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 }
 .level:empty{display:none;}
 .totalEval{margin-top:12px;color:var(--text);font-weight:600;font-size:17px;text-align:center;}
+.phon{color:#6b7280;font-size:14px;font-weight:400;margin-left:6px;}
+.speakWord{cursor:pointer;}
+.replayBtn{display:inline-block;margin-left:6px;cursor:pointer;font-size:19px;vertical-align:-2px;user-select:none;}
+.vocabItem{max-width:430px;}
+.vocabItem .vw{cursor:pointer;display:inline-flex;align-items:baseline;gap:2px;flex:0 0 auto;}
+.vocabItem .cn{flex:1;text-align:right;}
+.vocabItem .stTag{flex:0 0 auto;font-style:normal;font-size:13px;margin-left:4px;}
+#btnVocab .cnt{font-weight:700;color:#0b8fbf;}
 #btnSound{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:20;width:40px;height:40px;min-height:0;padding:0;border:none;border-radius:50%;background:transparent;box-shadow:none;font-size:22px;line-height:1;color:#1a1a1a;}
 #btnSound:hover,#btnSound:active,#btnSound.pressed,#btnSound.selected{background:rgba(0,0,0,.05);border:none;color:#1a1a1a;box-shadow:none;}
 #btnSound.off::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:2.5px;background:#f04438;border-radius:2px;transform:translate(-50%,-50%) rotate(-45deg);}
@@ -112,6 +120,7 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 <button id="btnHint" onclick="tap(this, hint)">想不出来</button>
 <button id="btnNext" onclick="tap(this, newLetter)">下一个字母</button>
 <button onclick="tap(this, resetStat)">重置统计</button>
+<button id="btnVocab" onclick="tap(this, showVocab)">生词本</button>
 </div>
 <div id="result"></div>
 <div id="levelTip" class="level"></div>
@@ -124,8 +133,92 @@ var seq = 0, busy = false;
 let countBasic = 0;
 let countMid = 0;
 let countHard = 0;
+let wrongCount = 0;
 // 本轮已经提交过的单词，重复输入不再计入
 var usedWords = new Set();
+
+// ---- 统计持久化（刷新不丢）----
+var STAT_KEY = 'wg_stats_v1';
+function saveStats(){
+  try{ localStorage.setItem(STAT_KEY, JSON.stringify({b: countBasic, m: countMid, h: countHard, w: wrongCount})); }catch(e){}
+}
+(function loadStats(){
+  try{
+    var st = JSON.parse(localStorage.getItem(STAT_KEY) || 'null');
+    if(st){
+      countBasic = st.b || 0; countMid = st.m || 0; countHard = st.h || 0; wrongCount = st.w || 0;
+    }
+  }catch(e){}
+})();
+function bumpWrong(){
+  wrongCount++;
+  saveStats();
+  var t = document.getElementById('totalEval');
+  if(t) t.textContent = getTotalEstimate();
+}
+
+// ---- 生词本：答对的词、想不出来给的词都收进来，存 localStorage ----
+var VOCAB_KEY = 'wg_vocab_v1';
+var vocab = [];
+try{
+  vocab = JSON.parse(localStorage.getItem(VOCAB_KEY) || '[]');
+  if(!Array.isArray(vocab)) vocab = [];
+}catch(e){ vocab = []; }
+function saveVocab(){
+  try{ localStorage.setItem(VOCAB_KEY, JSON.stringify(vocab.slice(0, 300))); }catch(e){}
+}
+function updateVocabBtn(){
+  var b = document.getElementById('btnVocab');
+  if(!b) return;
+  b.innerHTML = '生词本' + (vocab.length ? ' <span class="cnt">' + vocab.length + '</span>' : '');
+}
+function addVocab(w, cn, phon, st){
+  w = String(w || '').toLowerCase();
+  if(!w) return;
+  var ex = null;
+  for(var i = 0; i < vocab.length; i++){ if(vocab[i].w === w){ ex = vocab[i]; break; } }
+  if(ex){
+    if(cn) ex.cn = cn;
+    if(phon) ex.phon = phon;
+    if(st === 'ok') ex.st = 'ok';   // 已答对的不会被后来的「想不出来」降级
+    ex.t = Date.now();
+  }else{
+    vocab.unshift({w: w, cn: cn || '', phon: phon || '', st: st || 'learn', t: Date.now()});
+  }
+  if(vocab.length > 300) vocab.length = 300;
+  saveVocab();
+  updateVocabBtn();
+}
+function showVocab(){
+  var res = document.getElementById('result');
+  clearTip(res);
+  if(!vocab.length){
+    res.className = '';
+    res.innerHTML = '<div class="hintTip">📒 生词本还是空的：答对的词和「想不出来」给出的词会自动收进来</div>';
+    autoHide(res, 0);
+    return;
+  }
+  var html = '<div class="hintTip">📒 生词本（' + vocab.length + ' 个，点单词可以再听一遍）</div>';
+  for(var i = 0; i < vocab.length; i++){
+    var v = vocab[i];
+    var w = String(v.w).replace(/[^a-zA-Z-]/g, '');
+    html += '<div class="hintItem vocabItem"><span class="vw" onclick="speak(\'' + w + '\')"><b>' + w + '</b>' +
+      (v.phon ? '<span class="phon">' + v.phon + '</span>' : '') + '</span>' +
+      '<span class="cn">' + (v.cn || '') + '</span>' +
+      '<i class="stTag" title="' + (v.st === 'ok' ? '答过' : '看过的') + '">' + (v.st === 'ok' ? '✅' : '📝') + '</i></div>';
+  }
+  html += '<div style="margin-top:12px"><button onclick="clearVocab()">清空生词本</button></div>';
+  res.className = '';
+  res.innerHTML = html;
+  autoHide(res, 0);
+}
+function clearVocab(){
+  if(!confirm('确定清空生词本吗？清空后不能恢复')) return;
+  vocab = [];
+  saveVocab();
+  updateVocabBtn();
+  showVocab();
+}
 
 // 按钮：按住变深色，松开回白
 function tap(btn, fn){
@@ -161,18 +254,28 @@ function getWordLevel(word){
 // 综合评估
 function getTotalEstimate(){
     const total = countBasic + countMid + countHard;
-    if(total === 0) return "";
+    if(total === 0 && wrongCount === 0) return "";
+    var tries = total + wrongCount;
+    var tail = total > 0 ? `，答对${total}个` : '';
+    if(wrongCount > 0) tail += `，答错${wrongCount}次`;
+    if(tries > 0) tail += `，正确率${Math.round(total / tries * 100)}%`;
+    if(total === 0) return '📊 综合评估：还没有答对的词' + tail;
     const totalScore = countBasic * 1 + countMid * 4 + countHard * 8;
     const avg = totalScore / total;
-    if(avg <= 2) return `📊 综合评估：预估词汇量 800~1500（基础为主），一共答对${total}个`;
-    if(avg <= 4) return `📊 综合评估：预估词汇量 1500~3000（中级水平），一共答对${total}个`;
-    return `📊 综合评估：预估词汇量 3000+（不错的水平），一共答对${total}个`;
+    if(avg <= 2) return `📊 综合评估：预估词汇量 800~1500（基础为主）${tail}`;
+    if(avg <= 4) return `📊 综合评估：预估词汇量 1500~3000（中级水平）${tail}`;
+    return `📊 综合评估：预估词汇量 3000+（不错的水平）${tail}`;
 }
 
 function resetStat(){
+    if(countBasic + countMid + countHard + wrongCount > 0){
+      if(!confirm('确定要重置统计吗？会清空答对/答错次数（生词本会保留）')) return;
+    }
     countBasic = 0;
     countMid = 0;
     countHard = 0;
+    wrongCount = 0;
+    saveStats();
     usedWords.clear();
     hintCache = {}; shownHints = {}; poolCache = {};
     onlySelected(null);
@@ -329,7 +432,15 @@ function parseDef(text){
 }
 
 // 统一生成释义区：优先用完整的多词性数据，实在查不到再退回单词条
+var lastDefCn = '';   // defBlock 算完后留下纯文本释义，给生词本用
+function defsPlain(parsed){
+  return (parsed || []).slice(0, 2).map(function(g){
+    var ms = (g.means || []).filter(function(m){ return /[\u4e00-\u9fa5]/.test(m); }).slice(0, 2).join('·');
+    return ms ? ((g.pos ? g.pos + ' ' : '') + ms) : '';
+  }).filter(Boolean).join('；');
+}
 async function defBlock(word, hitEntry){
+  lastDefCn = '';
   var parsed = hitEntry ? parseDef(hitEntry.explain) : [];
   var cut = !hitEntry || /(\.\.\.|…)\s*$/.test(String(hitEntry.explain || ''));
   var alt = await fetchIciBa(word);
@@ -337,7 +448,7 @@ async function defBlock(word, hitEntry){
 
   if(parsed && parsed.length){
     var html = defsToHtml(parsed);
-    if(html.indexOf('暂无中文释义') < 0) return html;
+    if(html.indexOf('暂无中文释义') < 0){ lastDefCn = defsPlain(parsed); return html; }
   }
   var zh = curatedCn(word);
   var list = zh ? zh.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
@@ -345,6 +456,7 @@ async function defBlock(word, hitEntry){
     var t = await fetchTrans(word);
     list = t ? t.split(/[·、,，;；\/]+/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
   }
+  if(list.length) lastDefCn = list.join('·');
   return list.length
     ? '<div class="defRow"><span class="mean">' + meanHtml(list) + '</span></div>'
     : '<div class="small">（有效单词，暂无中文释义）</div>';
@@ -704,6 +816,7 @@ async function hint(){
   }else{
     html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的单词，挑一个记住：</div>';
     for(var i = 0; i < list.length; i++){
+      addVocab(list[i].w, list[i].cn, phonCache[String(list[i].w).toLowerCase()] || '', 'learn');
       html += '<div class="hintItem" onclick="speak(\'' + list[i].w.replace(/'/g,'') + '\')"><b>' + list[i].w + '</b><span class="cn">' + list[i].cn +
         '</span>' + (list[i].adv ? '<i class="lvTag">进阶</i>' : '') + '</div>';
     }
@@ -828,6 +941,37 @@ function speak(w){
   next();
 }
 
+// 音标（dictionaryapi 自带）
+var lastPhon = '';
+var phonCache = {};
+function pickPhon(j){
+  try{
+    if(!j || !j.length) return '';
+    for(var i = 0; i < j.length; i++){
+      if(j[i] && j[i].phonetic) return String(j[i].phonetic);
+      var ps = (j[i] && j[i].phonetics) || [];
+      for(var k = 0; k < ps.length; k++){ if(ps[k] && ps[k].text) return String(ps[k].text); }
+    }
+  }catch(e){}
+  return '';
+}
+function wordHtml(w){
+  var safe = String(w).replace(/'/g, '');
+  return '<b class="speakWord" onclick="speak(\'' + safe + '\')">' + safe + '</b>' +
+    '<span class="replayBtn" onclick="speak(\'' + safe + '\')" title="再听一遍">🔊</span>' +
+    (lastPhon ? '<span class="phon">' + lastPhon + '</span>' : '');
+}
+// 答对后清空输入框：手机上顺便收起键盘，电脑上保持焦点
+function finishInput(){
+  var inp = document.getElementById('answer');
+  if(!inp) return;
+  inp.value = '';
+  try{
+    if(window.matchMedia && window.matchMedia('(pointer:coarse)').matches) inp.blur();
+    else inp.focus();
+  }catch(e){}
+}
+
 async function check(){
   if(busy) return;
   var letter = document.getElementById('letter').textContent;
@@ -856,6 +1000,7 @@ async function check(){
 
   try{
     if(word.charAt(0) !== letter){
+      bumpWrong();
       res.className = 'wrong';
       res.innerHTML = '❌ 首字母不对哦，这题是 <b>' + letter + '</b> 开头' + await refBlock(letter);
       return;
@@ -876,17 +1021,23 @@ async function check(){
       break;
     }
 
-    var real = false;
+    var real = false, phon = '';
     try{
       var r = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word));
       real = r.ok;
+      if(r.ok){
+        try{ phon = pickPhon(await r.json()); }catch(e){}
+      }
     }catch(err){ real = false; }
+    lastPhon = phon;
+    if(phon) phonCache[word] = phon;
 
     // 生僻词拦截：查得到但日常几乎用不到（如 oppo 这种小词），不算这题
     if(hitEntry || real){
       var fq = await wordFreq(word);
       if(fq !== null && fq < 0.1){
         usedWords.delete(word);
+        bumpWrong();
         res.className = 'wrong';
         res.innerHTML = '🤏 “' + word + '” 太生僻了，日常基本用不到，换个常见的吧';
         autoHide(res, KEEP_MS);
@@ -902,7 +1053,11 @@ async function check(){
 
       res.className = 'right';
       speak(hitEntry.entry);
-      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + await defBlock(word, hitEntry);
+      var defHtml = await defBlock(word, hitEntry);
+      res.innerHTML = '✅ 正确！' + wordHtml(hitEntry.entry) + defHtml;
+      addVocab(word, lastDefCn, lastPhon, 'ok');
+      saveStats();
+      finishInput();
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
       totalDom.textContent = getTotalEstimate();
       holdAll(res, levelDom, totalDom);
@@ -914,7 +1069,11 @@ async function check(){
         else countHard++;
         res.className = 'right';
         speak(word);
-        res.innerHTML = '✅ 正确！<b>' + word + '</b>' + await defBlock(word, null);
+        var defHtml2 = await defBlock(word, null);
+        res.innerHTML = '✅ 正确！' + wordHtml(word) + defHtml2;
+        addVocab(word, lastDefCn, lastPhon, 'ok');
+        saveStats();
+        finishInput();
         levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
         totalDom.textContent = getTotalEstimate();
         holdAll(res, levelDom, totalDom);
@@ -922,6 +1081,7 @@ async function check(){
         res.className = 'wrong';
         // 全大写（VIP、CEO）、有数字、或有道只给出 abbr 词条的（小写 vip 也算），都是缩写/代号：别拿拼写纠错瞎猜
         if(abbrHit || /^[A-Z]{2,}$/.test(raw) || /\d/.test(raw)){
+          bumpWrong();
           res.innerHTML = '⚠️ <b>' + raw + '</b> 是缩写/代号，不算普通英文单词，换个完整单词吧' + await refBlock(letter);
           holdAll(res, levelDom, totalDom);
           return;
@@ -932,6 +1092,7 @@ async function check(){
               return '<div class="small">' + g.w + (g.cn ? '（' + g.cn + '）' : '') + '</div>';
             }).join('')
           : '';
+        bumpWrong();
         res.innerHTML = '⚠️ ' + word + ' 不是有效的英文单词' + guessHtml + await refBlock(letter);
         holdAll(res, levelDom, totalDom);
       }
@@ -953,6 +1114,11 @@ document.getElementById('answer').addEventListener('keydown', function(e){
   if(e.key === 'Enter') check();
 });
 renderSoundBtn();
+updateVocabBtn();
+(function(){
+  var t = getTotalEstimate();
+  if(t) document.getElementById('totalEval').textContent = t;
+})();
 </script>
 </body>
 </html>
