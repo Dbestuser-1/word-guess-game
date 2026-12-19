@@ -796,7 +796,7 @@ function speak(w){
     curAudio = a;
     a.addEventListener('ended', function(){
       if(my !== voiceToken) return;
-      setTimeout(next, 400);
+      setTimeout(next, 250);
     });
     var pr = a.play();
     if(pr && pr.catch) pr.catch(function(){ if(my === voiceToken) ttsSpeak(w, 1); });
@@ -877,8 +877,8 @@ async function check(){
       else countHard++;
 
       res.className = 'right';
-      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + await defBlock(word, hitEntry);
       speak(hitEntry.entry);
+      res.innerHTML = '✅ 正确！<b>' + hitEntry.entry + '</b>' + await defBlock(word, hitEntry);
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
       totalDom.textContent = getTotalEstimate();
       holdAll(res, levelDom, totalDom);
@@ -889,8 +889,8 @@ async function check(){
         else if(lv.tag === "中级词汇") countMid++;
         else countHard++;
         res.className = 'right';
-        res.innerHTML = '✅ 正确！<b>' + word + '</b>' + await defBlock(word, null);
         speak(word);
+        res.innerHTML = '✅ 正确！<b>' + word + '</b>' + await defBlock(word, null);
         levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
         totalDom.textContent = getTotalEstimate();
         holdAll(res, levelDom, totalDom);
