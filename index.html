@@ -170,7 +170,7 @@ function resetStat(){
     countMid = 0;
     countHard = 0;
     usedWords.clear();
-    hintCache = {};
+    hintCache = {}; shownHints = {}; poolCache = {};
     onlySelected(null);
     document.getElementById('totalEval').textContent = "";
 }
@@ -422,13 +422,10 @@ function refsToHtml(refs){
   }
   return html;
 }
-// 答错时的参考词也走在线取词，和「想不出来」共用一份缓存
+// 答错时的参考词也走在线取词，和「想不出来」共用同一套选词（一批一批换新的）
 async function refBlock(letter){
-  var list = hintCache[letter];
-  if(!list){
-    try{ list = await buildHint(letter); }catch(e){ list = refHint(letter); }
-    hintCache[letter] = list;
-  }
+  var list;
+  try{ list = await buildHint(letter); }catch(e){ list = refHint(letter); }
   return refsToHtml(list.filter(function(x){ return !usedWords.has(x.w.toLowerCase()); }));
 }
 
@@ -480,7 +477,7 @@ async function onlinePicks(letter){
   }
   cand.sort(function(a, b){ return b.f - a.f; });
   if(!cand.length) return null;
-  return {easy: cand.slice(0, 8), adv: cand.slice(8, 60)};
+  return {easy: cand.slice(0, 16), adv: cand.slice(16, 300)};
 }
 
 // 查词频（Datamuse 的 f: 数值越大越常用），用来判断是不是生僻到没意义
@@ -628,39 +625,55 @@ async function typoSuggest(word){
   return out;
 }
 
+// 在线词池只拉一次，但每一批给出的词都不一样：选过的词记进 shownHints，下次跳过
+var poolCache = {};
+var shownHints = {};
+async function getPools(letter){
+  if(poolCache[letter]) return poolCache[letter];
+  var p = null;
+  try{ p = await onlinePicks(letter); }catch(e){ p = null; }
+  poolCache[letter] = p;
+  return p;
+}
 async function buildHint(letter){
-  var out = [];
-  function has(w){ for(var i = 0; i < out.length; i++) if(out[i].w.toLowerCase() === w.toLowerCase()) return true; return false; }
+  var pools = await getPools(letter);
   var staticList = refHint(letter);
-  var pools = null;
-  try{ pools = await onlinePicks(letter); }catch(e){ pools = null; }
-
-  async function fromOnline(need, adv){
-    if(!pools) return;
-    var pool = adv ? pools.adv : pools.easy;
-    var budget = 16;
-    for(var i = 0; i < pool.length && need > 0 && budget > 0; i++){
-      var w = pool[i].w;
-      if(has(w)) continue;
-      budget--;
-      var cn = await zhFor(w);
-      if(!cn) continue;
-      out.push({w: w, cn: cn, adv: adv});
-      need--;
+  async function pickOnce(){
+    var out = [];
+    function ok(w){ var lw = w.toLowerCase(); return !usedWords.has(lw) && !shownHints[lw]; }
+    async function fromPool(pool, need, adv){
+      if(!pool) return;
+      var budget = 40;
+      for(var i = 0; i < pool.length && need > 0 && budget > 0; i++){
+        var w = pool[i].w;
+        if(!ok(w)) continue;
+        budget--;
+        var cn = await zhFor(w);
+        if(!cn) continue;
+        out.push({w: w, cn: cn, adv: adv});
+        shownHints[w.toLowerCase()] = 1;
+        need--;
+      }
     }
+    if(pools){
+      await fromPool(pools.easy, 3, false);
+      await fromPool(pools.adv, 5 - out.length, true);
+    }
+    if(out.length < 5){
+      for(var i = 0; i < staticList.length && out.length < 5; i++){
+        if(ok(staticList[i].w)){
+          shownHints[staticList[i].w.toLowerCase()] = 1;
+          out.push(staticList[i]);
+        }
+      }
+    }
+    return out;
   }
-
-  // x / q / z 这种冷门字母人工挑的更好用，先用内置，再用在线补充
-  var rare = 'xqz'.indexOf(letter) >= 0;
-  if(rare && staticList.length >= 3){
-    staticList.forEach(function(x){ out.push(x); });
-    if(out.length < 5) await fromOnline(5 - out.length, true);
-  }else{
-    await fromOnline(3, false);
-    await fromOnline(2, true);
-    staticList.forEach(function(x){
-      if(out.length < 5 && !has(x.w)) out.push(x);
-    });
+  var out = await pickOnce();
+  if(!out.length){
+    // 这个字母的词池全给过一轮了：把「已提示过」的标记清掉，重新从没用过的词里挑
+    for(var k in shownHints) delete shownHints[k];
+    out = await pickOnce();
   }
   return out;
 }
@@ -677,12 +690,9 @@ async function hint(){
   res.innerHTML = '🔍 正在找 ' + letter + ' 开头的单词…';
   onlySelected('btnHint');
 
-  var base = hintCache[letter];
-  if(!base){
-    try{ base = await buildHint(letter); }catch(e){ base = refHint(letter); }
-    hintCache[letter] = base;
-  }
-  var list = base.filter(function(x){ return !usedWords.has(x.w.toLowerCase()); });
+  var list;
+  try{ list = await buildHint(letter); }catch(e){ list = refHint(letter); }
+  list = list.filter(function(x){ return !usedWords.has(x.w.toLowerCase()); });
 
   var html;
   if(!list.length){
