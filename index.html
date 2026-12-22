@@ -244,6 +244,11 @@ function addVocab(w, cn, phon, st){
   updateVocabBtn();
 }
 // 答对的词说明本来就认识，不进生词本；只把原本在生词本里的词升级为「已掌握」
+function pickHint(w, cn){
+  w = String(w || '').toLowerCase();
+  addVocab(w, cn || '', phonCache[w] || '', 'learn');
+  speak(w);
+}
 function markKnown(w, cn, phon){
   w = String(w || '').toLowerCase();
   for(var i = 0; i < vocab.length; i++){
@@ -946,10 +951,11 @@ async function hint(){
   if(!list.length){
     html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的词，你已经全都试过一轮了，点「下一个字母」换掉吧</div>';
   }else{
-    html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的单词，挑一个记住：</div>';
+    html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的单词，点哪条就把哪个收进生词本并朗读：</div>';
     for(var i = 0; i < list.length; i++){
-      addVocab(list[i].w, list[i].cn, phonCache[String(list[i].w).toLowerCase()] || '', 'learn');
-      html += '<div class="hintItem" onclick="speak(\'' + list[i].w.replace(/'/g,'') + '\')"><b>' + list[i].w + '</b><span class="cn">' + list[i].cn +
+      var hw = list[i].w.replace(/'/g,'');
+      var hcn = String(list[i].cn || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      html += '<div class="hintItem" title="点一下：朗读并收入生词本" onclick="pickHint(\'' + hw + '\',\'' + hcn + '\')"><b>' + list[i].w + '</b><span class="cn">' + list[i].cn +
         '</span>' + (list[i].adv ? '<i class="lvTag">进阶</i>' : '') + '</div>';
     }
     if(list.length < 5){
