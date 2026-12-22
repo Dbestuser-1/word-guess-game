@@ -140,7 +140,9 @@ button:disabled{opacity:.55;cursor:not-allowed;background:#f2f4f7;color:#9aa1ab;
 <div id="subBtns">
 <button id="btnVocab" onclick="tap(this, showVocab)">生词本</button>
 <span class="sep">·</span>
-<button id="btnMode" onclick="tap(this, toggleMode)">中译英</button>
+<button id="btnCn" onclick="tap(this, function(){ setMode('cn'); })">中译英</button>
+<span class="sep">·</span>
+<button id="btnDict" onclick="tap(this, function(){ setMode('dict'); })">听写</button>
 <span class="sep">·</span>
 <button onclick="tap(this, resetStat)">重置统计</button>
 </div>
@@ -1227,17 +1229,17 @@ function submit(){ if(mode === 'cn') checkCn(); else if(mode === 'dict') checkDi
 function nextQ(){ if(mode === 'dict') nextDict(); else if(mode === 'cn') nextCn(); else newLetter(); }
 function applyMode(m, keepQuestion){
   mode = m;
-  var btn = document.getElementById('btnMode');
   var tip = document.getElementById('tipText');
   var nextBtn = document.getElementById('btnNext');
   var letterEl = document.getElementById('letter');
   var inp = document.getElementById('answer');
   var res = document.getElementById('result');
   onlySelected(null);
+  document.getElementById('btnCn').classList.toggle('selected', m === 'cn');
+  document.getElementById('btnDict').classList.toggle('selected', m === 'dict');
   if(m === 'dict'){
     tip.textContent = '听发音，写出对应的英文单词';
     nextBtn.textContent = '换一题';
-    btn.textContent = '首字母';
     inp.placeholder = '输入英文单词';
     vocabOpen = false;
     res.className = ''; clearTip(res);
@@ -1256,7 +1258,6 @@ function applyMode(m, keepQuestion){
   }else if(m === 'cn'){
     tip.textContent = '看中文释义，写出对应的英文单词';
     nextBtn.textContent = '换一题';
-    btn.textContent = '切回首字母';
     inp.placeholder = '输入英文单词';
     vocabOpen = false;
     res.className = ''; clearTip(res);
@@ -1274,7 +1275,6 @@ function applyMode(m, keepQuestion){
   }else{
     tip.textContent = '根据首字母，写下你第一个想到的英文单词';
     nextBtn.textContent = '下一个字母';
-    btn.textContent = '中译英';
     inp.placeholder = '输入你的单词';
     letterEl.classList.remove('cn','snd');
     cnWord = null;
@@ -1282,6 +1282,7 @@ function applyMode(m, keepQuestion){
   }
   saveProg();
 }
+function setMode(m){ if(mode === m) applyMode('letter'); else applyMode(m); }
 function toggleMode(){
   var order = ['letter', 'cn', 'dict'];
   var i = order.indexOf(mode);
