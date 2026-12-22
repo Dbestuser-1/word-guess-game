@@ -244,11 +244,6 @@ function addVocab(w, cn, phon, st){
   updateVocabBtn();
 }
 // 答对的词说明本来就认识，不进生词本；只把原本在生词本里的词升级为「已掌握」
-function pickHint(w, cn){
-  w = String(w || '').toLowerCase();
-  addVocab(w, cn || '', phonCache[w] || '', 'learn');
-  speak(w);
-}
 function markKnown(w, cn, phon){
   w = String(w || '').toLowerCase();
   for(var i = 0; i < vocab.length; i++){
@@ -947,15 +942,16 @@ async function hint(){
   try{ list = await buildHint(letter); }catch(e){ list = refHint(letter); }
   list = list.filter(function(x){ return !usedWords.has(x.w.toLowerCase()); });
 
+  lastHintList = {};
+  list.forEach(function(x){ lastHintList[x.w.toLowerCase()] = x.cn; });
   var html;
   if(!list.length){
     html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的词，你已经全都试过一轮了，点「下一个字母」换掉吧</div>';
   }else{
-    html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的单词，点哪条就把哪个收进生词本并朗读：</div>';
+    html = '<div class="hintTip">以 <b>' + letter + '</b> 开头的单词，选一个在输入框里写出来：</div>';
     for(var i = 0; i < list.length; i++){
       var hw = list[i].w.replace(/'/g,'');
-      var hcn = String(list[i].cn || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      html += '<div class="hintItem" title="点一下：朗读并收入生词本" onclick="pickHint(\'' + hw + '\',\'' + hcn + '\')"><b>' + list[i].w + '</b><span class="cn">' + list[i].cn +
+      html += '<div class="hintItem" title="点一下朗读" onclick="speak(\'' + hw + '\')"><b>' + list[i].w + '</b><span class="cn">' + list[i].cn +
         '</span>' + (list[i].adv ? '<i class="lvTag">进阶</i>' : '') + '</div>';
     }
     if(list.length < 5){
@@ -1014,6 +1010,7 @@ function pickLetter(exclude){
 }
 function newLetter(){
   vocabOpen = false;
+  lastHintList = {};
   onlySelected(null);
   document.getElementById('letter').textContent = pickLetter(document.getElementById('letter').textContent);
   var res = document.getElementById('result');
@@ -1026,6 +1023,7 @@ function newLetter(){
 }
 // 答对后自动换成另一个字母开始下一题：保留这次的释义/评估在屏幕上，输入框清空
 function advanceLetter(){
+  lastHintList = {};
   var letterEl = document.getElementById('letter');
   letterEl.textContent = pickLetter(letterEl.textContent);
   onlySelected(null);
@@ -1135,6 +1133,7 @@ function finishInput(){
 var mode = 'letter';      // 'letter' 首字母模式 | 'cn' 中译英模式
 var cnWord = null;        // 当前题目 {w, cn}
 var cnUsed = {};          // 本轮中译英已出过的题
+var lastHintList = {};    // 当前想不出来给出的参考词 {小写: 中文}
 var cnWrong = {};         // 中译英每题累计写错次数
 function cnMeans(cn){
   return String(cn || '').replace(/^[a-zA-Z]{1,4}\.\s*/g, '').split(/[·、,，;；\/]+/).map(function(x){ return x.trim(); }).filter(Boolean);
@@ -1402,7 +1401,8 @@ async function check(){
       speak(hitEntry.entry);
       var defHtml = await defBlock(word, hitEntry);
       res.innerHTML = '✅ 正确！' + wordHtml(hitEntry.entry) + defHtml;
-      markKnown(word, lastDefCn, lastPhon);
+      if(lastHintList[word]) addVocab(word, lastHintList[word], lastPhon, 'learn');
+      else markKnown(word, lastDefCn, lastPhon);
       saveStats();
       finishInput();
       levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
