@@ -27,8 +27,9 @@ body{
 h1{font-size:36px;margin:6px;font-weight:700;letter-spacing:1px;color:var(--text);}
 .tip{font-size:16px;color:var(--text-sub);text-align:center;line-height:1.7;}
 #letter{font-size:140px;color:var(--qq-blue);margin:6px 0 28px;line-height:1.15;font-weight:700;}
-#letter.cn{font-size:38px;line-height:1.45;max-width:88vw;text-align:center;padding:14px 0;word-break:break-word;}
-#letter.snd{font-size:64px;line-height:1.2;}
+#letter.cn{font-size:38px;line-height:1.45;max-width:88vw;text-align:center;padding:14px 0;word-break:break-word;cursor:pointer;}
+#letter.snd{font-size:64px;line-height:1.2;cursor:pointer;}
+#letter.cn:hover,#letter.snd:hover{opacity:.8;}
 input{
   padding:13px 16px;font-size:20px;width:280px;max-width:82vw;
   border:1.5px solid var(--line);border-radius:10px;outline:none;text-align:center;
@@ -286,7 +287,11 @@ function showVocab(force){
     autoHide(res, 0);
     return;
   }
-  var html = '<div class="hintTip">📒 生词本（' + vocab.length + ' 个，点单词可以再听一遍' + (vocab.length >= 300 ? '，已满 300 个，新增会挤掉最旧的' : '') + '）</div>';
+  var learnCnt = vocab.filter(function(v){ return v.st !== 'ok'; }).length;
+  var knownCnt = vocab.length - learnCnt;
+  var head = '📒 生词本（' + vocab.length + ' 个，待复习 ' + learnCnt + '，已掌握 ' + knownCnt + '；点单词可以再听一遍';
+  if(vocab.length >= 300) head += '，已满 300 个，新增会挤掉最旧的';
+  var html = '<div class="hintTip">' + head + '）</div>';
   var ordered = vocab.slice().sort(function(a, b){
     var ka = a.st === 'ok' ? 1 : 0, kb = b.st === 'ok' ? 1 : 0;
     return ka - kb || b.t - a.t;
@@ -333,6 +338,10 @@ document.querySelectorAll('button').forEach(function(b){
   ['pointerup','pointercancel','pointerleave','mouseup','mouseleave','touchend','touchcancel','blur'].forEach(function(ev){
     b.addEventListener(ev, release);
   });
+});
+// 中译英/听写模式：点上方题目（中文或喇叭图标）再听一遍英文
+document.getElementById('letter').addEventListener('click', function(){
+  if((mode === 'cn' || mode === 'dict') && cnWord) speak(cnWord.w);
 });
 
 // 难度判断规则（基于单词长度+词频经验）
@@ -918,9 +927,10 @@ var hintCache = {};
 // 想不出来：给这个词头的几个现成单词
 async function hint(){
   if(busy) return;
+  busy = true;
   vocabOpen = false;
   if(mode === 'cn' || mode === 'dict'){
-    if(!cnWord) return;
+    if(!cnWord){ busy = false; return; }
     var res0 = document.getElementById('result');
     var cur0 = cnWord;
     var answer = cur0.w;
@@ -935,6 +945,7 @@ async function hint(){
     cnUsed[answer] = 1;
     saveProg();
     holdAll(res0, document.getElementById('levelTip'), document.getElementById('totalEval'));
+    busy = false;
     return;
   }
   var letter = document.getElementById('letter').textContent;
@@ -945,6 +956,7 @@ async function hint(){
   res.innerHTML = '🔍 正在找 ' + letter + ' 开头的单词…';
   onlySelected('btnHint');
 
+  try{
   var list;
   try{ list = await buildHint(letter); }catch(e){ list = refHint(letter); }
   list = list.filter(function(x){ return !usedWords.has(x.w.toLowerCase()); });
@@ -968,6 +980,7 @@ async function hint(){
   res.className = '';
   res.innerHTML = html;
   autoHide(res, 0);
+  }finally{ busy = false; }
 }
 
 // 提示保留 3 秒后自动淡出
