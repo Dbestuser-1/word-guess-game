@@ -28,6 +28,7 @@ h1{font-size:36px;margin:6px;font-weight:700;letter-spacing:1px;color:var(--text
 .tip{font-size:16px;color:var(--text-sub);text-align:center;line-height:1.7;}
 #letter{font-size:140px;color:var(--qq-blue);margin:6px 0 28px;line-height:1.15;font-weight:700;}
 #letter.cn{font-size:38px;line-height:1.45;max-width:88vw;text-align:center;padding:14px 0;word-break:break-word;}
+#letter.snd{font-size:64px;line-height:1.2;}
 input{
   padding:13px 16px;font-size:20px;width:280px;max-width:82vw;
   border:1.5px solid var(--line);border-radius:10px;outline:none;text-align:center;
@@ -284,8 +285,12 @@ function showVocab(force){
     return;
   }
   var html = '<div class="hintTip">📒 生词本（' + vocab.length + ' 个，点单词可以再听一遍' + (vocab.length >= 300 ? '，已满 300 个，新增会挤掉最旧的' : '') + '）</div>';
-  for(var i = 0; i < vocab.length; i++){
-    var v = vocab[i];
+  var ordered = vocab.slice().sort(function(a, b){
+    var ka = a.st === 'ok' ? 1 : 0, kb = b.st === 'ok' ? 1 : 0;
+    return ka - kb || b.t - a.t;
+  });
+  for(var i = 0; i < ordered.length; i++){
+    var v = ordered[i];
     var w = String(v.w).replace(/[^a-zA-Z-]/g, '');
     html += '<div class="hintItem vocabItem"><span class="vw" onclick="speak(\'' + w + '\')"><b>' + w + '</b>' +
       (v.phon ? '<span class="phon">' + v.phon + '</span>' : '') + '</span>' +
@@ -912,7 +917,7 @@ var hintCache = {};
 async function hint(){
   if(busy) return;
   vocabOpen = false;
-  if(mode === 'cn'){
+  if(mode === 'cn' || mode === 'dict'){
     if(!cnWord) return;
     var res0 = document.getElementById('result');
     var cur0 = cnWord;
@@ -1171,8 +1176,10 @@ function cnPool(){
     if(!/^[a-z][a-z-]*$/.test(w) || !cn || seen[w]) return;
     seen[w] = 1; out.push({w: w, cn: cn});
   }
-  // 生词本里的词优先拿来复习
-  vocab.forEach(function(v){ push(v.w, v.cn); });
+  // 生词本里的词优先拿来复习，待复习(📝)排在已掌握(✅)前面
+  var learn=[], known=[];
+  vocab.forEach(function(v){ (v.st === 'ok' ? known : learn).push(v); });
+  learn.concat(known).forEach(function(v){ push(v.w, v.cn); });
   for(var L in WORDS){
     var d = WORDS[L];
     d.b.concat(d.a, d.c || []).forEach(function(p){ push(p[0], p[1]); });
@@ -1197,8 +1204,27 @@ function nextCn(){
   inp.value = '';
   focusInput();
 }
-function submit(){ if(mode === 'cn') checkCn(); else check(); }
-function nextQ(){ if(mode === 'cn') nextCn(); else newLetter(); }
+function nextDict(){
+  vocabOpen = false;
+  saveProg();
+  var pool = cnPool();
+  var avail = pool.filter(function(x){ return !cnUsed[x.w]; });
+  if(!avail.length){ cnUsed = {}; avail = pool; }
+  cnWord = avail[Math.floor(Math.random() * avail.length)];
+  var letterEl = document.getElementById('letter');
+  letterEl.classList.add('cn','snd');
+  letterEl.textContent = '🔊';
+  var res = document.getElementById('result');
+  res.className = ''; clearTip(res);
+  clearTip(document.getElementById('levelTip'));
+  clearTip(document.getElementById('totalEval'));
+  var inp = document.getElementById('answer');
+  inp.value = '';
+  focusInput();
+  speak(cnWord.w);
+}
+function submit(){ if(mode === 'cn') checkCn(); else if(mode === 'dict') checkDict(); else check(); }
+function nextQ(){ if(mode === 'dict') nextDict(); else if(mode === 'cn') nextCn(); else newLetter(); }
 function applyMode(m, keepQuestion){
   mode = m;
   var btn = document.getElementById('btnMode');
@@ -1208,7 +1234,26 @@ function applyMode(m, keepQuestion){
   var inp = document.getElementById('answer');
   var res = document.getElementById('result');
   onlySelected(null);
-  if(m === 'cn'){
+  if(m === 'dict'){
+    tip.textContent = '听发音，写出对应的英文单词';
+    nextBtn.textContent = '换一题';
+    btn.textContent = '首字母';
+    inp.placeholder = '输入英文单词';
+    vocabOpen = false;
+    res.className = ''; clearTip(res);
+    clearTip(document.getElementById('levelTip'));
+    clearTip(document.getElementById('totalEval'));
+    if(keepQuestion && cnWord && cnWord.w){
+      letterEl.classList.add('cn','snd');
+      letterEl.textContent = '🔊';
+      inp.value = '';
+      focusInput();
+      speak(cnWord.w);
+    }else{
+      cnWord = null;
+      nextDict();
+    }
+  }else if(m === 'cn'){
     tip.textContent = '看中文释义，写出对应的英文单词';
     nextBtn.textContent = '换一题';
     btn.textContent = '切回首字母';
@@ -1231,13 +1276,17 @@ function applyMode(m, keepQuestion){
     nextBtn.textContent = '下一个字母';
     btn.textContent = '中译英';
     inp.placeholder = '输入你的单词';
-    letterEl.classList.remove('cn');
+    letterEl.classList.remove('cn','snd');
     cnWord = null;
     newLetter();
   }
   saveProg();
 }
-function toggleMode(){ applyMode(mode === 'cn' ? 'letter' : 'cn'); }
+function toggleMode(){
+  var order = ['letter', 'cn', 'dict'];
+  var i = order.indexOf(mode);
+  applyMode(order[(i + 1) % order.length]);
+}
 async function ensurePhon(w){
   if(phonCache[w]) return phonCache[w];
   try{
@@ -1246,6 +1295,66 @@ async function ensurePhon(w){
   }catch(e){}
   return phonCache[w] || '';
 }
+async function checkDict(){
+  if(busy) return;
+  vocabOpen = false;
+  if(!cnWord){ nextDict(); return; }
+  var raw = document.getElementById('answer').value.trim();
+  var res = document.getElementById('result');
+  const levelDom = document.getElementById('levelTip');
+  const totalDom = document.getElementById('totalEval');
+  levelDom.textContent = '';
+  if(!raw){ res.className = 'wrong'; res.innerHTML = '还没写呢'; autoHide(res, KEEP_MS); return; }
+  var word = raw.toLowerCase();
+  var cur = cnWord;
+  var ans = cur.w;
+  var means = cnMeans(cur.cn).slice(0, 4);
+  var defHtml = '<div class="defRow"><span class="mean">' + meanHtml(means.length ? means : [cur.cn]) + '</span></div>';
+  busy = true;
+  clearTip(res);
+  try{
+    if(word === ans){
+      var lv = getWordLevel(ans);
+      markRight(lv);
+      res.className = 'right';
+      speak(ans);
+      lastPhon = await ensurePhon(ans);
+      if(mode !== 'dict' || cnWord !== cur) return;
+      res.innerHTML = '✅ 正确！' + wordHtml(ans) + defHtml;
+      markKnown(ans, cur.cn, lastPhon);
+      saveStats();
+      finishInput();
+      levelDom.textContent = `👉 该词：${lv.tag}，预估词汇量区间：${lv.estimate}`;
+      totalDom.textContent = getTotalEstimate();
+      cnUsed[ans] = 1;
+      delete cnWrong[ans];
+      saveProg();
+      holdAll(res, levelDom, totalDom);
+    }else{
+      bumpWrong();
+      cnWrong[ans] = (cnWrong[ans] || 0) + 1;
+      addVocab(ans, cur.cn, phonCache[ans] || '', 'learn');
+      if(cnWrong[ans] >= 2){
+        lastPhon = await ensurePhon(ans);
+        if(mode !== 'dict' || cnWord !== cur) return;
+        speak(ans);
+        res.className = '';
+        res.innerHTML = '💡 答案：' + wordHtml(ans) + defHtml +
+          '<div class="small">连续两次没写出来，已经帮你收进生词本，下一题再复习它</div>';
+        cnUsed[ans] = 1;
+      }else{
+        res.className = 'wrong';
+        res.innerHTML = '❌ 不对哦，提示：以 <b>' + ans.charAt(0) + '</b> 开头，共 ' + ans.length + ' 个字母';
+      }
+      saveProg();
+      holdAll(res, levelDom, totalDom);
+    }
+  }finally{
+    busy = false;
+    onlySelected('btnCheck');
+  }
+}
+
 async function checkCn(){
   if(busy) return;
   vocabOpen = false;
@@ -1471,7 +1580,7 @@ updateVocabBtn();
     if(p.cnUsed && typeof p.cnUsed === 'object') cnUsed = p.cnUsed;
     if(p.cnWrong && typeof p.cnWrong === 'object') cnWrong = p.cnWrong;
     if(p.cur && p.cur.w && p.cur.cn) cnWord = p.cur;
-    if(p.mode === 'cn') applyMode('cn', true);
+    if(p.mode === 'cn' || p.mode === 'dict') applyMode(p.mode, true);
   }catch(e){}
 })();
 (function(){
